@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bolt Drop</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#3a86c8">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dcecf7,#0f1a24);--card:light-dark(#fff,#1a2836);--ink:light-dark(#13202c,#eaf2f8);--mute:light-dark(#5a6b7a,#93a6b6);--line:light-dark(#c6d6e3,#2a3b4b);--hole:light-dark(#e7eef4,#0d151d)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.app{display:flex;flex-direction:column;height:100%;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);gap:8px;max-width:520px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top a{color:var(--mute);text-decoration:none;font-size:14px}
+.lvl{font-size:24px;font-weight:800}
+.boxes{display:flex;gap:10px;justify-content:center}
+.box{background:var(--card);border-radius:14px;padding:8px 10px;display:flex;gap:6px;border:3px solid var(--bc);transition:transform .25s}
+.box.done{transform:scale(1.08)}
+.slot{width:28px;height:28px;border-radius:50%;background:var(--hole);display:grid;place-items:center}
+.tray{display:flex;gap:6px;justify-content:center;background:var(--card);border-radius:14px;padding:8px;border:1px solid var(--line)}
+.tray .slot.lock{opacity:.3}
+.bolt{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 -3px 0 #0003;position:relative}
+.bolt::before,.bolt::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:3px;background:#0005;border-radius:2px;transform:translate(-50%,-50%) rotate(45deg)}
+.bolt::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.lbl{font-size:12px;color:var(--mute);text-align:center;margin-top:-4px}
+#board{flex:1;width:100%;touch-action:manipulation}
+.plate{transition:transform .6s ease-in,opacity .6s ease-in}
+.plate.fall{transform:translateY(500px) rotate(8deg);opacity:0}
+.scr{cursor:pointer}
+.scr.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.bar{display:flex;gap:10px}
+.bar button{flex:1;min-height:48px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:700}
+.bar button:disabled{opacity:.4}
+.modal{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:20px;z-index:9}
+.modal.show{display:grid}
+.mb{background:var(--card);border-radius:20px;padding:24px;text-align:center;width:min(340px,100%)}
+.mb h2{margin:0 0 6px;font-size:28px}.mb p{color:var(--mute);margin:0 0 16px}
+.mb button{width:100%;min-height:50px;border-radius:14px;background:#3a86c8;color:#fff;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><a href="../">&larr; All games</a><span id="left" style="color:var(--mute);font-size:14px"></span></div>
+  <div class="lvl" id="lvl">Level 1</div>
+  <div class="boxes" id="boxes"></div>
+  <div class="tray" id="tray"></div>
+  <div class="lbl">Holding tray</div>
+  <svg id="board" viewBox="0 0 360 460"></svg>
+  <div class="bar"><button id="restart">Restart</button><button id="extra">+1 tray slot</button></div>
+</div>
+<div class="modal" id="modal"><div class="mb"><h2 id="mTitle"></h2><p id="mText"></p><button id="mBtn"></button></div></div>
+<script>
+{
+const PAL=['#e5484d','#2f80ed','#27ae60','#f2c94c','#9b51e0','#f2994a','#2bb5b5'];
+const PLATE=['#f4d8a8','#cfe3f5','#d8f0d2','#f6cfe0','#e2d9f7','#fbe3c2','#d3eeee'];
+const TRAY=5,KEY='bolt-drop-v1';
+const $=id=>document.getElementById(id);
+let save={level:1};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.level)save=o}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+// ---------- level generation ----------
+const covers=(p,s)=>s.x>p.x-10&&s.x<p.x+p.w+10&&s.y>p.y-10&&s.y<p.y+p.h+10;
+function blockedIn(s,plates,gone){return plates.some(p=>p.z>s.p&&!gone.has(p.z)&&covers(p,s))}
+function layout(n,rand){
+  const np=Math.min(3+n,14),plates=[],screws=[];
+  for(let z=0;z<np;z++){
+    const w=110+rand()*140,h=60+rand()*110,x=10+rand()*(340-w),y=10+rand()*(440-h);
+    plates.push({z,x,y,w,h,c:PLATE[z%PLATE.length]});
+    const pts=[[18,18],[w-18,18],[18,h-18],[w-18,h-18],[w/2,18],[w/2,h-18]].sort(()=>rand()-.5);
+    const want=2+Math.floor(rand()*(w*h>15000?3:2));let got=0;
+    for(const[a,b]of pts){if(got>=want)break;const sx=x+a,sy=y+b;if(screws.some(o=>Math.hypot(o.x-sx,o.y-sy)<30))continue;screws.push({x:sx,y:sy,p:z});got++}
+  }
+  while(screws.length%3){const cnt={};screws.forEach(s=>cnt[s.p]=(cnt[s.p]||0)+1);const i=screws.findIndex(s=>cnt[s.p]>1);screws.splice(i<0?0:i,1)}
+  return{plates:plates.filter(p=>screws.some(s=>s.p===p.z)),screws};
+}
+function removalOrder(L,rand){
+  const gone=new Set(),done=new Set(),order=[];
+  while(order.length<L.screws.length){
+    const av=L.screws.map((s,i)=>i).filter(i=>!done.has(i)&&!blockedIn(L.screws[i],L.plates,gone));
+    const i=av[Math.floor(rand()*av.length)];done.add(i);order.push(i);
+    const pz=L.screws[i].p;if(L.screws.every((s,j)=>s.p!==pz||done.has(j)))gone.add(pz);
+  }
+  return order;
+}
+// plays like a careful player: match a box if possible, else park the screw needed soonest
+function solve(L,colors,queue,trayCap){
+  const done=new Set(),gone=new Set();let boxes=[{c:queue[0],n:0},{c:queue[1],n:0}],qi=2,tray=[];
+  const fill=()=>{let moved=true;while(moved){moved=false;for(const b of boxes){if(!b)continue;const k=tray.findIndex(c=>c===b.c);if(k>=0&&b.n<3){tray.splice(k,1);b.n++;moved=true}if(b.n===3){const nb=qi<queue.length?{c:queue[qi++],n:0}:null;boxes[boxes.indexOf(b)]=nb;moved=true;break}}}};
+  while(done.size<L.screws.length){
+    const av=L.screws.map((s,i)=>i).filter(i=>!done.has(i)&&!blockedIn(L.screws[i],L.plates,gone));
+    let pick=av.find(i=>boxes.some(b=>b&&b.c===colors[i]&&b.n<3)),toBox=pick!==undefined;
+    if(!toBox){const rank=c=>{const k=queue.indexOf(c,qi);return k<0?1e9:k};pick=av.sort((a,b)=>rank(colors[a])-rank(colors[b]))[0]}
+    done.add(pick);const pz=L.screws[pick].p;if(L.screws.every((s,j)=>s.p!==pz||done.has(j)))gone.add(pz);
+    if(toBox){boxes.find(b=>b&&b.c===colors[pick]&&b.n<3).n++}else{if(tray.length>=trayCap)return false;tray.push(colors[pick])}
+    fill();
+  }
+  return true;
+}
+function makeLevel(n){
+  for(let attempt=0;;attempt++){
+    const rand=rng(n*104729+attempt*7);
+    const L=layout(n,rand),order=removalOrder(L,rand);
+    const nc=Math.min(3+Math.floor(n/3),PAL.length),chunks=order.length/3,queue=[];
+    for(let c=0;c<chunks;c++){let col;do{col=Math.floor(rand()*nc)}while(nc>1&&col===queue[c-1]);queue.push(col)}
+    const colors=[];order.forEach((si,k)=>colors[si]=queue[Math.floor(k/3)]);
+    const swaps=Math.max(0,Math.min(3+n*2,40)-attempt*4);
+    for(let s=0;s<swaps;s++){const a=Math.floor(rand()*order.length),b=Math.min(order.length-1,a+1+Math.floor(rand()*6));const t=colors[order[a]];colors[order[a]]=colors[order[b]];colors[order[b]]=t}
+    if(solve(L,colors,queue,TRAY-1)||attempt>12){L.colors=colors;L.queue=queue;return L}
+  }
+}
+
+// ---------- play ----------
+let L,done,gone,boxes,qi,tray,cap,over;
+function start(){
+  L=makeLevel(save.level);done=new Set();gone=new Set();qi=2;tray=[];cap=TRAY;over=false;
+  boxes=[{c:L.queue[0],n:0},{c:L.queue[1],n:0}];
+  $('lvl').textContent='Level '+save.level;$('extra').disabled=false;
+  const svg=$('board');let g='';
+  for(const p of L.plates){
+    g+=`<g class="plate" id="pl${p.z}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="14" fill="${p.c}" fill-opacity=".9" stroke="#0003" stroke-width="2"/><rect x="${p.x+4}" y="${p.y+4}" width="${p.w-8}" height="${p.h/3}" rx="10" fill="#fff" opacity=".25"/>`;
+    L.screws.forEach((s,i)=>{if(s.p!==p.z)return;g+=`<g class="scr" data-i="${i}"><circle cx="${s.x}" cy="${s.y}" r="15" fill="transparent"/><circle cx="${s.x}" cy="${s.y}" r="11" fill="${PAL[L.colors[i]]}" stroke="#0004" stroke-width="2"/><path d="M${s.x-5} ${s.y-5}L${s.x+5} ${s.y+5}M${s.x+5} ${s.y-5}L${s.x-5} ${s.y+5}" stroke="#0006" stroke-width="2.5" stroke-linecap="round"/></g>`});
+    g+='</g>';
+  }
+  svg.innerHTML=g;draw();
+}
+const bolt=c=>`<div class="bolt" style="background:${PAL[c]}"></div>`;
+function draw(){
+  $('boxes').innerHTML=boxes.map(b=>b?`<div class="box" style="--bc:${PAL[b.c]}">${[0,1,2].map(i=>`<div class="slot">${i<b.n?bolt(b.c):''}</div>`).join('')}</div>`:'').join('');
+  $('tray').innerHTML=Array.from({length:6},(_,i)=>`<div class="slot ${i>=cap?'lock':''}">${i<tray.length?bolt(tray[i]):''}</div>`).join('');
+  $('left').textContent=(L.screws.length-done.size)+' bolts left';
+}
+function fill(){let moved=true;while(moved){moved=false;for(let bi=0;bi<boxes.length;bi++){const b=boxes[bi];if(!b)continue;const k=tray.indexOf(b.c);if(k>=0&&b.n<3){tray.splice(k,1);b.n++;moved=true}if(b.n===3){boxes[bi]=qi<L.queue.length?{c:L.queue[qi++],n:0}:null;moved=true}}}}
+$('board').addEventListener('click',e=>{
+  const el=e.target.closest('.scr');if(!el||over)return;
+  const i=+el.dataset.i,s=L.screws[i];if(done.has(i))return;
+  if(blockedIn(s,L.plates,gone)){el.classList.remove('shake');void el.getBoundingClientRect();el.classList.add('shake');return}
+  const b=boxes.find(b=>b&&b.c===L.colors[i]&&b.n<3);
+  if(!b&&tray.length>=cap){el.classList.remove('shake');void el.getBoundingClientRect();el.classList.add('shake');return}
+  done.add(i);el.remove();
+  if(b)b.n++;else tray.push(L.colors[i]);
+  if(L.screws.every((x,j)=>x.p!==s.p||done.has(j))){gone.add(s.p);const pl=$('pl'+s.p);if(pl){pl.classList.add('fall');pl.style.pointerEvents='none'}}
+  fill();draw();
+  if(done.size===L.screws.length){over=true;save.level++;store();setTimeout(()=>show('Cleared!',`Level ${save.level-1} done.`,'Next level',start),600)}
+  else if(tray.length>=cap&&!L.screws.some((x,j)=>!done.has(j)&&!blockedIn(x,L.plates,gone)&&boxes.some(b=>b&&b.c===L.colors[j]&&b.n<3))){over=true;setTimeout(()=>show('Tray full','No bolt can go anywhere.','Try again',start),300)}
+});
+$('restart').addEventListener('click',start);
+$('extra').addEventListener('click',()=>{if(cap<6&&!over){cap=6;$('extra').disabled=true;draw()}});
+function show(t,x,btn,fn){$('mTitle').textContent=t;$('mText').textContent=x;$('mBtn').textContent=btn;$('modal').classList.add('show');$('mBtn').onclick=()=>{$('modal').classList.remove('show');fn()}}
+window.__bd={makeLevel,solve,TRAY};
+start();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
