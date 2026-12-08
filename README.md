@@ -9,6 +9,7 @@ Ad-free games that run offline on a phone, hosted free on GitHub Pages.
 
 ## Games
 - `idle-tycoon/` — idle tycoon clicker
+- `hex-slide/` — tap hex tiles to slide them off the board
 
 ## Adding a game
 1. Put it in its own folder with an `index.html`.
