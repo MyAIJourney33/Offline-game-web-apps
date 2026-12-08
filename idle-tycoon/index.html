@@ -36,7 +36,9 @@ header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:ca
 main{max-width:720px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 90px)}
 .row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
 .disc{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px;position:relative;box-shadow:inset 0 -5px 0 #0003,0 2px 4px #0002}
-.disc small{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.disc small{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#2a2f2c;color:#fff;font-size:12px;padding:1px 7px;border-radius:9px;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid #fff4}
+.ms{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.ms b{color:var(--gd)}
 .disc:active{transform:scale(.94)}
 .top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
 .top span:last-child{color:var(--mute);font-weight:500;font-size:14px;white-space:nowrap}
@@ -120,6 +122,9 @@ let mode='1',tab='biz';
 const save=()=>{S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ---------- MATH ----------
+const nextMs=n=>n<400?MS.find(m=>m>n):Math.floor(n/100)*100+100;
+const prevMs=n=>n<25?0:n<=400?[...MS].reverse().find(m=>m<=n):Math.floor(n/100)*100;
+const msGift=m=>m<=400?'speed x2':'profit x2';
 const speedMul=n=>MS.reduce((a,m)=>n>=m?a*2:a,1);
 const bigMul=n=>n>=500?Math.pow(2,Math.floor((n-400)/100)):1; // simplification past 400
 const invMul=()=>1+0.02*S.inv;
@@ -136,9 +141,9 @@ const earn=v=>{S.cash+=v;S.earnedAll+=v};
 
 // ---------- BUSINESS LIST ----------
 const rows=[];
-$('tab-biz').innerHTML=B.map((b,i)=>`<div class="row" id="r${i}"><div class="disc" role="button" tabindex="0" aria-label="Run ${b.n}" style="background:${b.col}">${i+1}<small id="n${i}">0</small></div><div><div class="top"><span>${b.n}</span><span id="t${i}"></span></div><div class="bar"><div class="fill" id="f${i}"></div><b id="p${i}"></b></div><button class="buy" id="b${i}"><span id="bq${i}">Buy x1</span><span id="bc${i}"></span></button></div></div>`).join('');
+$('tab-biz').innerHTML=B.map((b,i)=>`<div class="row" id="r${i}"><div class="disc" role="button" tabindex="0" aria-label="Run ${b.n}" style="background:${b.col}">${i+1}<small id="n${i}">0</small></div><div><div class="top"><span>${b.n}<span class="ms" id="ms${i}"></span></span><span id="t${i}"></span></div><div class="bar"><div class="fill" id="f${i}"></div><b id="p${i}"></b></div><button class="buy" id="b${i}"><span id="bq${i}">Buy x1</span><span id="bc${i}"></span></button></div></div>`).join('');
 B.forEach((b,i)=>{
-  rows.push({r:$('r'+i),n:$('n'+i),t:$('t'+i),f:$('f'+i),p:$('p'+i),b:$('b'+i),bq:$('bq'+i),bc:$('bc'+i)});
+  rows.push({ms:$('ms'+i),r:$('r'+i),n:$('n'+i),t:$('t'+i),f:$('f'+i),p:$('p'+i),b:$('b'+i),bq:$('bq'+i),bc:$('bc'+i)});
   const d=rows[i].r.querySelector('.disc');
   const run=()=>{const s=S.biz[i];if(s.n&&!s.run&&!s.mgr){s.run=true;s.e=0}};
   d.addEventListener('pointerdown',run);d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')run()});
@@ -173,7 +178,7 @@ const draw=()=>{
   $('rate').textContent=fmt(perSec())+' / sec';
   $('inv').textContent=`Investors: ${S.inv.toLocaleString('en-US')} (+${(S.inv*2).toLocaleString('en-US')}%)`;
   S.biz.forEach((s,i)=>{const o=rows[i],T=cyc(i),k=qty(i),c=costFor(i,k);
-    o.r.classList.toggle('locked',!s.n);o.n.textContent=s.n;
+    o.r.classList.toggle('locked',!s.n);const nx=nextMs(s.n),pv=prevMs(s.n),pc=Math.round((s.n-pv)/(nx-pv)*100);o.n.textContent=s.n+'/'+nx;o.n.style.background=`linear-gradient(90deg,#0f9d58 ${pc}%,#2a2f2c ${pc}%)`;o.ms.innerHTML=`At <b>${nx}</b>: ${msGift(nx)}`;
     const fast=T<0.15&&s.mgr;o.f.style.width=(fast?100:Math.min(100,s.e/T*100))+'%';
     o.p.textContent=fast?fmt(prof(i)/T)+' / sec':fmt(prof(i));
     o.t.textContent=s.n?((s.run||s.mgr)?fmtT(Math.max(0,T-s.e)):fmtT(T)):'';
