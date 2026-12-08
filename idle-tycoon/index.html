@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Idle Tycoon</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f9d58">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+/* VOICE: brisk ledger, numbers first
+   IDEA: a cash-register tape of businesses
+   PICTURE: the business list itself, big tap discs and progress bars
+   COLOUR+TYPE: white / ink, money green, buy blue; Archivo
+   LAYOUT: sticky cash header, list, bottom tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f5,#0e1311);--card:light-dark(#fff,#18201c);--ink:light-dark(#121614,#eef3f0);--mute:light-dark(#5d6762,#93a19a);--line:light-dark(#dfe5e2,#26302b);--g:#0f9d58;--gd:light-dark(#0b7a44,#3ad08a);--b:#1f5fd6;--tr:light-dark(#e6ebe8,#222b26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;user-select:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;box-shadow:0 2px 10px #0003}
+.cash{font-size:clamp(28px,8vw,40px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.sub{display:flex;justify-content:space-between;gap:8px;font-size:14px;opacity:.9;margin-top:4px;flex-wrap:wrap}
+.modes{display:flex;gap:6px;margin-top:10px}
+.modes button{flex:1;min-height:40px;border-radius:10px;background:#ffffff26;color:#fff;font-weight:700}
+.modes button.on{background:#fff;color:var(--gd)}
+main{max-width:720px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 90px)}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.disc{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:20px;position:relative;box-shadow:inset 0 -5px 0 #0003,0 2px 4px #0002}
+.disc small{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12px;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.disc:active{transform:scale(.94)}
+.top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.top span:last-child{color:var(--mute);font-weight:500;font-size:14px;white-space:nowrap}
+.bar{height:26px;border-radius:8px;background:var(--tr);position:relative;overflow:hidden;margin:6px 0}
+.fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(#36c07d,var(--g));width:0}
+.bar b{position:relative;display:block;text-align:center;line-height:26px;font-size:14px;color:var(--ink);white-space:nowrap}
+.buy{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;border-radius:10px;background:var(--b);color:#fff;padding:0 12px;font-weight:700;gap:8px}
+.buy:disabled{background:var(--tr);color:var(--mute);cursor:default}
+.buy span:last-child{white-space:nowrap}
+.row.locked .disc{filter:grayscale(1);opacity:.45}
+.row.locked .bar{display:none}
+.away{background:var(--card);border:2px solid var(--g);border-radius:14px;padding:14px;margin-bottom:10px;display:none}
+.away.show{display:block}
+.away button,.pbtn{margin-top:10px;min-height:44px;width:100%;border-radius:10px;background:var(--g);color:#fff;font-weight:700}
+.note{color:var(--mute);font-size:13px;margin:12px 4px}
+</style>
+<header>
+  <a href="../" style="color:#fff;opacity:.85;font-size:14px;text-decoration:none">&larr; All games</a>
+  <div class="cash" id="cash">$0</div>
+  <div class="sub"><span id="rate">$0 / sec</span><span id="inv">Investors: 0 (+0%)</span></div>
+  <div class="modes" id="modes"><button data-m="1" class="on">x1</button><button data-m="10">x10</button><button data-m="100">x100</button><button data-m="max">Max</button></div>
+</header>
+<main>
+  <div class="away" id="away"><strong>While you were away</strong><div id="awayTxt"></div><button id="awayOk">Collect</button></div>
+  <section id="tab-biz"></section>
+  <section id="tab-mgr" hidden></section>
+  <section id="tab-upg" hidden></section>
+  <section id="tab-pre" hidden></section>
+  <p class="note">Progress saves on this device only.</p>
+</main>
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{min-height:58px;background:none;font-weight:700;font-size:14px;color:var(--mute);position:relative}
+nav button.on{color:var(--gd)}
+nav button.on::after{content:"";position:absolute;left:25%;right:25%;top:0;height:3px;background:var(--g);border-radius:0 0 3px 3px}
+nav i{position:absolute;top:8px;right:18%;width:9px;height:9px;border-radius:50%;background:#e5484d;display:none}
+nav i.on{display:block}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.item p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.item .buy{width:auto;min-width:120px;justify-content:center}
+.item.done{opacity:.55}
+h2{font-size:22px;margin:6px 4px 10px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.pbig{font-size:34px;font-weight:800;color:var(--gd);font-variant-numeric:tabular-nums}
+.pbtn:disabled{background:var(--tr);color:var(--mute)}
+.confirm{display:none;gap:8px;margin-top:10px}.confirm.show{display:flex}
+.confirm button{flex:1;min-height:44px;border-radius:10px;font-weight:700;background:var(--tr)}
+.confirm button.yes{background:#e5484d;color:#fff}
+</style>
+<nav id="nav"><button data-t="biz" class="on">Businesses</button><button data-t="mgr">Managers<i id="dotM"></i></button><button data-t="upg">Upgrades<i id="dotU"></i></button><button data-t="pre">Investors<i id="dotP"></i></button></nav>
+<script>
+{
+// ---------- DATA (tuning values; names, colors are our own) ----------
+const B=[
+ {n:'Snack Cart',  c:4,            r:1.07,t:0.6,  p:1,           m:1e3,   col:'#f2a516'},
+ {n:'Print Shop',  c:60,           r:1.15,t:3,    p:60,          m:15e3,  col:'#5b7bd5'},
+ {n:'Laundromat',  c:720,          r:1.14,t:6,    p:540,         m:1e5,   col:'#2bb3c0'},
+ {n:'Food Truck',  c:8640,         r:1.13,t:12,   p:4320,        m:5e5,   col:'#e0603a'},
+ {n:'Bakery',      c:103680,       r:1.12,t:24,   p:51840,       m:1.2e6, col:'#c9875a'},
+ {n:'Trucking Co', c:1244160,      r:1.11,t:96,   p:622080,      m:1e7,   col:'#7a6ad8'},
+ {n:'Hotel',       c:14929920,     r:1.10,t:384,  p:7464960,     m:1.111e8,col:'#d4498a'},
+ {n:'Airline',     c:179159040,    r:1.09,t:1536, p:89579520,    m:5.55e8,col:'#3a8fd9'},
+ {n:'Tech Firm',   c:2149908480,   r:1.08,t:6144, p:1074954240,  m:1e10,  col:'#22a06b'},
+ {n:'Power Grid',  c:25798901760,  r:1.07,t:36864,p:29668737024, m:1e11,  col:'#41464d'}];
+const MS=[25,50,100,200,300,400];
+// Upgrades: x3 profit per business, 4 tiers each, plus all-business x3 tiers
+const U=[];
+for(let k=0;k<4;k++){B.forEach((b,i)=>U.push({id:'u'+k+'_'+i,b:i,x:3,cost:b.m*250*Math.pow(1000,k)}));U.push({id:'ua'+k,b:-1,x:3,cost:1e12*Math.pow(1e6,k)})}
+U.sort((a,b)=>a.cost-b.cost);
+const NAMES=['','',' million',' billion',' trillion',' quadrillion',' quintillion',' sextillion',' septillion',' octillion',' nonillion',' decillion',' undecillion',' duodecillion',' tredecillion',' quattuordecillion',' quindecillion',' sexdecillion',' septendecillion',' octodecillion',' novemdecillion',' vigintillion'];
+const fmt=v=>{if(!isFinite(v))return'$∞';if(v<1e6)return'$'+(v<100?v.toFixed(2):Math.floor(v).toLocaleString('en-US'));const e=Math.floor(Math.log10(v)/3);if(e<NAMES.length)return'$'+(v/Math.pow(1000,e)).toFixed(3)+NAMES[e];return'$'+v.toExponential(3)};
+const fmtT=s=>{if(s<1)return s.toFixed(1)+'s';s=Math.ceil(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const $=id=>document.getElementById(id);
+
+// ---------- STATE ----------
+const KEY='idle-tycoon-v1';
+const fresh=()=>({cash:0,earnedAll:0,claimed:0,inv:0,biz:B.map((b,i)=>({n:i?0:1,e:0,run:false,mgr:false})),upg:[],last:Date.now()});
+let S=fresh();
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&o.biz&&o.biz.length===B.length)S=Object.assign(fresh(),o)}}catch(e){}
+let mode='1',tab='biz';
+const save=()=>{S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+// ---------- MATH ----------
+const speedMul=n=>MS.reduce((a,m)=>n>=m?a*2:a,1);
+const bigMul=n=>n>=500?Math.pow(2,Math.floor((n-400)/100)):1; // simplification past 400
+const invMul=()=>1+0.02*S.inv;
+const upMul=i=>S.upg.reduce((a,id)=>{const u=U.find(x=>x.id===id);return u&&(u.b===i||u.b===-1)?a*u.x:a},1);
+const cyc=i=>B[i].t/speedMul(S.biz[i].n);
+const prof=i=>B[i].p*S.biz[i].n*upMul(i)*bigMul(S.biz[i].n)*invMul();
+const costFor=(i,k)=>{const b=B[i],n=S.biz[i].n;return b.c*Math.pow(b.r,n)*(Math.pow(b.r,k)-1)/(b.r-1)};
+const maxK=i=>{const b=B[i],n=S.biz[i].n,base=b.c*Math.pow(b.r,n);const k=Math.floor(Math.log(S.cash*(b.r-1)/base+1)/Math.log(b.r));return Math.max(0,k)};
+const qty=i=>mode==='max'?Math.max(1,maxK(i)):+mode;
+const perSec=()=>S.biz.reduce((a,s,i)=>s.n&&s.mgr?a+prof(i)/cyc(i):a,0);
+const potential=()=>Math.floor(150*Math.sqrt(S.earnedAll/1e15));
+const claimable=()=>Math.max(0,potential()-S.claimed);
+const earn=v=>{S.cash+=v;S.earnedAll+=v};
+
+// ---------- BUSINESS LIST ----------
+const rows=[];
+$('tab-biz').innerHTML=B.map((b,i)=>`<div class="row" id="r${i}"><div class="disc" role="button" tabindex="0" aria-label="Run ${b.n}" style="background:${b.col}">${i+1}<small id="n${i}">0</small></div><div><div class="top"><span>${b.n}</span><span id="t${i}"></span></div><div class="bar"><div class="fill" id="f${i}"></div><b id="p${i}"></b></div><button class="buy" id="b${i}"><span id="bq${i}">Buy x1</span><span id="bc${i}"></span></button></div></div>`).join('');
+B.forEach((b,i)=>{
+  rows.push({r:$('r'+i),n:$('n'+i),t:$('t'+i),f:$('f'+i),p:$('p'+i),b:$('b'+i),bq:$('bq'+i),bc:$('bc'+i)});
+  const d=rows[i].r.querySelector('.disc');
+  const run=()=>{const s=S.biz[i];if(s.n&&!s.run&&!s.mgr){s.run=true;s.e=0}};
+  d.addEventListener('pointerdown',run);d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')run()});
+  rows[i].b.addEventListener('click',()=>{const k=qty(i),c=costFor(i,k);if(c<=S.cash&&k>0){S.cash-=c;S.biz[i].n+=k;save()}});
+});
+
+// ---------- MANAGERS / UPGRADES / INVESTORS ----------
+const renderMgr=()=>{$('tab-mgr').innerHTML='<h2>Managers</h2>'+B.map((b,i)=>{const s=S.biz[i];return `<div class="item ${s.mgr?'done':''}"><div><strong>${b.n} manager</strong><p>Runs ${b.n} on its own, even while you're away.</p></div>${s.mgr?'<span>Hired</span>':`<button class="buy" data-mg="${i}" ${S.cash<b.m||!s.n?'disabled':''}>${fmt(b.m)}</button>`}</div>`}).join('')};
+const renderUpg=()=>{const open=U.filter(u=>!S.upg.includes(u.id)).slice(0,12);$('tab-upg').innerHTML='<h2>Upgrades</h2>'+(open.length?open.map(u=>`<div class="item"><div><strong>${u.b<0?'All businesses':B[u.b].n} profit x${u.x}</strong><p>Permanent until your next investor reset.</p></div><button class="buy" data-up="${u.id}" ${S.cash<u.cost?'disabled':''}>${fmt(u.cost)}</button></div>`).join(''):'<p class="note">All upgrades bought.</p>')};
+const renderPre=()=>{const c=claimable();$('tab-pre').innerHTML=`<h2>Investors</h2><div class="pcard"><div>Investors now</div><div class="pbig">${S.inv.toLocaleString('en-US')}</div><p class="note" style="margin:4px 0 12px">Each adds +2% to all profits. Total bonus: +${(S.inv*2).toLocaleString('en-US')}%</p><div>Gained if you reset now</div><div class="pbig">+${c.toLocaleString('en-US')}</div><p class="note" style="margin:4px 0">Based on all-time earnings of ${fmt(S.earnedAll)}. Resetting wipes cash, businesses, managers and upgrades.</p><button class="pbtn" id="resetBtn" ${c<1?'disabled':''}>Reset and claim</button><div class="confirm" id="conf"><button id="no">Cancel</button><button class="yes" id="yes">Yes, reset</button></div></div>`;
+  const rb=$('resetBtn');rb&&rb.addEventListener('click',()=>$('conf').classList.add('show'));
+  $('no').addEventListener('click',()=>$('conf').classList.remove('show'));
+  $('yes').addEventListener('click',()=>{const c=claimable(),keep={earnedAll:S.earnedAll,claimed:S.claimed+c,inv:S.inv+c};S=Object.assign(fresh(),keep);save();renderPre()})};
+document.addEventListener('click',e=>{
+  const mg=e.target.closest('[data-mg]');if(mg){const i=+mg.dataset.mg;if(S.cash>=B[i].m&&!S.biz[i].mgr){S.cash-=B[i].m;S.biz[i].mgr=true;save();renderMgr()}}
+  const up=e.target.closest('[data-up]');if(up){const u=U.find(x=>x.id===up.dataset.up);if(u&&S.cash>=u.cost&&!S.upg.includes(u.id)){S.cash-=u.cost;S.upg.push(u.id);save();renderUpg()}}
+});
+const R={mgr:renderMgr,upg:renderUpg,pre:renderPre};
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));['biz','mgr','upg','pre'].forEach(t=>$('tab-'+t).hidden=t!==tab);if(R[tab])R[tab]();scrollTo(0,0)});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x===b))});
+
+// ---------- SIMULATION ----------
+const step=dt=>{S.biz.forEach((s,i)=>{if(!s.n||!(s.run||s.mgr))return;const T=cyc(i);s.e+=dt;if(s.e>=T){if(s.mgr){const k=Math.floor(s.e/T);earn(k*prof(i));s.e-=k*T}else{earn(prof(i));s.run=false;s.e=0}}})};
+// offline earnings
+{const away=(Date.now()-(S.last||Date.now()))/1000;if(away>5){const before=S.cash;step(away);const got=S.cash-before;if(got>0){$('awayTxt').textContent=`You earned ${fmt(got)} in ${fmtT(away)}.`;$('away').classList.add('show')}}}
+$('awayOk').addEventListener('click',()=>$('away').classList.remove('show'));
+
+// ---------- DRAW ----------
+let lastT=performance.now(),acc=0;
+const draw=()=>{
+  $('cash').textContent=fmt(S.cash);
+  $('rate').textContent=fmt(perSec())+' / sec';
+  $('inv').textContent=`Investors: ${S.inv.toLocaleString('en-US')} (+${(S.inv*2).toLocaleString('en-US')}%)`;
+  S.biz.forEach((s,i)=>{const o=rows[i],T=cyc(i),k=qty(i),c=costFor(i,k);
+    o.r.classList.toggle('locked',!s.n);o.n.textContent=s.n;
+    const fast=T<0.15&&s.mgr;o.f.style.width=(fast?100:Math.min(100,s.e/T*100))+'%';
+    o.p.textContent=fast?fmt(prof(i)/T)+' / sec':fmt(prof(i));
+    o.t.textContent=s.n?((s.run||s.mgr)?fmtT(Math.max(0,T-s.e)):fmtT(T)):'';
+    o.bq.textContent=(s.n?'Buy':'Unlock')+' x'+k;o.bc.textContent=fmt(c);o.b.disabled=c>S.cash||k<1});
+  $('dotM').classList.toggle('on',B.some((b,i)=>!S.biz[i].mgr&&S.biz[i].n&&S.cash>=b.m));
+  $('dotU').classList.toggle('on',U.some(u=>!S.upg.includes(u.id)&&S.cash>=u.cost));
+  $('dotP').classList.toggle('on',claimable()>=Math.max(1,S.inv*0.1));
+};
+const loop=now=>{const dt=Math.min(1,(now-lastT)/1000);lastT=now;step(dt);draw();acc+=dt;if(acc>1){acc=0;if(tab==='mgr')renderMgr();if(tab==='upg')renderUpg();if(tab==='pre'&&!$('conf').classList.contains('show'))renderPre()}requestAnimationFrame(loop)};
+requestAnimationFrame(loop);
+setInterval(save,5000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else{const away=(Date.now()-S.last)/1000;if(away>1)step(away);lastT=performance.now()}});
+addEventListener('pagehide',save);
+}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
