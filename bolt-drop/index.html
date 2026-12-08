@@ -29,7 +29,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .bolt::before,.bolt::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:3px;background:#0005;border-radius:2px;transform:translate(-50%,-50%) rotate(45deg)}
 .bolt::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .lbl{font-size:12px;color:var(--mute);text-align:center;margin-top:-4px}
-#board{flex:1;width:100%;touch-action:manipulation}
+#board{flex:1;width:100%;touch-action:manipulation;overflow:visible}
 .plate{transition:transform .6s ease-in,opacity .6s ease-in}
 .plate.fall{transform:translateY(500px) rotate(8deg);opacity:0}
 .scr{cursor:pointer}
@@ -69,7 +69,12 @@ const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 
 // ---------- level generation ----------
-const covers=(p,s)=>s.x>p.x-10&&s.x<p.x+p.w+10&&s.y>p.y-10&&s.y<p.y+p.h+10;
+const covers=(p,s)=>{let x=s.x,y=s.y;if(p.ang){const dx=x-p.px,dy=y-p.py,c=Math.cos(p.ang),n=Math.sin(p.ang);x=p.px+dx*c+dy*n;y=p.py-dx*n+dy*c}return x>p.x-10&&x<p.x+p.w+10&&y>p.y-10&&y<p.y+p.h+10};
+// A plate held by one bolt swings until its center hangs straight below that bolt.
+function hang(p,b){const cx=p.x+p.w/2,cy=p.y+p.h/2;if(Math.hypot(cx-b.x,cy-b.y)<6)return 0;let t=Math.PI/2-Math.atan2(cy-b.y,cx-b.x);while(t>Math.PI)t-=2*Math.PI;while(t<=-Math.PI)t+=2*Math.PI;return t}
+// Apply a removed bolt to plate pz: hang from the last bolt, or fall when none are left.
+function settle(L,pls,done,gone,pz,instant){const left=L.screws.filter((b,j)=>b.p===pz&&!done.has(j)),p=pls.find(q=>q.z===pz);if(!p)return;if(!left.length){gone.add(pz);return}if(left.length===1&&!p.piv){p.piv=true;p.px=left[0].x;p.py=left[0].y;p.tgt=hang(p,left[0]);p.w=.4*Math.sign(p.tgt||1);if(instant)p.ang=p.tgt}}
+const plateCopies=(L,done,gone,instant)=>{const pls=L.plates.map(p=>({...p,ang:0,w:0}));pls.forEach(p=>settle(L,pls,done,gone,p.z,instant));return pls};
 function blockedIn(s,plates,gone){return plates.some(p=>p.z>s.p&&!gone.has(p.z)&&covers(p,s))}
 function layout(n,rand){
   const np=Math.min(3+n,14),plates=[],screws=[];
@@ -84,23 +89,23 @@ function layout(n,rand){
   return{plates:plates.filter(p=>screws.some(s=>s.p===p.z)),screws};
 }
 function removalOrder(L,rand){
-  const gone=new Set(),done=new Set(),order=[];
+  const gone=new Set(),done=new Set(),order=[],pls=plateCopies(L,done,gone,true);
   while(order.length<L.screws.length){
-    const av=L.screws.map((s,i)=>i).filter(i=>!done.has(i)&&!blockedIn(L.screws[i],L.plates,gone));
+    const av=L.screws.map((s,i)=>i).filter(i=>!done.has(i)&&!blockedIn(L.screws[i],pls,gone));
     const i=av[Math.floor(rand()*av.length)];done.add(i);order.push(i);
-    const pz=L.screws[i].p;if(L.screws.every((s,j)=>s.p!==pz||done.has(j)))gone.add(pz);
+    settle(L,pls,done,gone,L.screws[i].p,true);
   }
   return order;
 }
 // plays like a careful player: match a box if possible, else park the screw needed soonest
 function solve(L,colors,queue,trayCap){
-  const done=new Set(),gone=new Set();let boxes=[{c:queue[0],n:0},{c:queue[1],n:0}],qi=2,tray=[];
+  const done=new Set(),gone=new Set(),pls=plateCopies(L,done,gone,true);let boxes=[{c:queue[0],n:0},{c:queue[1],n:0}],qi=2,tray=[];
   const fill=()=>{let moved=true;while(moved){moved=false;for(const b of boxes){if(!b)continue;const k=tray.findIndex(c=>c===b.c);if(k>=0&&b.n<3){tray.splice(k,1);b.n++;moved=true}if(b.n===3){const nb=qi<queue.length?{c:queue[qi++],n:0}:null;boxes[boxes.indexOf(b)]=nb;moved=true;break}}}};
   while(done.size<L.screws.length){
-    const av=L.screws.map((s,i)=>i).filter(i=>!done.has(i)&&!blockedIn(L.screws[i],L.plates,gone));
+    const av=L.screws.map((s,i)=>i).filter(i=>!done.has(i)&&!blockedIn(L.screws[i],pls,gone));
     let pick=av.find(i=>boxes.some(b=>b&&b.c===colors[i]&&b.n<3)),toBox=pick!==undefined;
     if(!toBox){const rank=c=>{const k=queue.indexOf(c,qi);return k<0?1e9:k};pick=av.sort((a,b)=>rank(colors[a])-rank(colors[b]))[0]}
-    done.add(pick);const pz=L.screws[pick].p;if(L.screws.every((s,j)=>s.p!==pz||done.has(j)))gone.add(pz);
+    done.add(pick);settle(L,pls,done,gone,L.screws[pick].p,true);
     if(toBox){boxes.find(b=>b&&b.c===colors[pick]&&b.n<3).n++}else{if(tray.length>=trayCap)return false;tray.push(colors[pick])}
     fill();
   }
@@ -120,16 +125,16 @@ function makeLevel(n){
 }
 
 // ---------- play ----------
-let L,done,gone,boxes,qi,tray,cap,over;
+let L,PL=[],done,gone,boxes,qi,tray,cap,over;
 function start(){
-  L=makeLevel(save.level);done=new Set();gone=new Set();qi=2;tray=[];cap=TRAY;over=false;
+  L=makeLevel(save.level);done=new Set();gone=new Set();qi=2;tray=[];cap=TRAY;over=false;PL=plateCopies(L,done,gone,false);
   boxes=[{c:L.queue[0],n:0},{c:L.queue[1],n:0}];
   $('lvl').textContent='Level '+save.level;$('extra').disabled=false;
   const svg=$('board');let g='';
   for(const p of L.plates){
-    g+=`<g class="plate" id="pl${p.z}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="14" fill="${p.c}" fill-opacity=".9" stroke="#0003" stroke-width="2"/><rect x="${p.x+4}" y="${p.y+4}" width="${p.w-8}" height="${p.h/3}" rx="10" fill="#fff" opacity=".25"/>`;
+    g+=`<g class="plate" id="pl${p.z}"><g id="rot${p.z}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="14" fill="${p.c}" fill-opacity=".9" stroke="#0003" stroke-width="2"/><rect x="${p.x+4}" y="${p.y+4}" width="${p.w-8}" height="${p.h/3}" rx="10" fill="#fff" opacity=".25"/>`;
     L.screws.forEach((s,i)=>{if(s.p!==p.z)return;g+=`<g class="scr" data-i="${i}"><circle cx="${s.x}" cy="${s.y}" r="15" fill="transparent"/><circle cx="${s.x}" cy="${s.y}" r="11" fill="${PAL[L.colors[i]]}" stroke="#0004" stroke-width="2"/><path d="M${s.x-5} ${s.y-5}L${s.x+5} ${s.y+5}M${s.x+5} ${s.y-5}L${s.x-5} ${s.y+5}" stroke="#0006" stroke-width="2.5" stroke-linecap="round"/></g>`});
-    g+='</g>';
+    g+='</g></g>';
   }
   svg.innerHTML=g;draw();
 }
@@ -143,20 +148,29 @@ function fill(){let moved=true;while(moved){moved=false;for(let bi=0;bi<boxes.le
 $('board').addEventListener('click',e=>{
   const el=e.target.closest('.scr');if(!el||over)return;
   const i=+el.dataset.i,s=L.screws[i];if(done.has(i))return;
-  if(blockedIn(s,L.plates,gone)){el.classList.remove('shake');void el.getBoundingClientRect();el.classList.add('shake');return}
+  if(blockedIn(s,PL,gone)){el.classList.remove('shake');void el.getBoundingClientRect();el.classList.add('shake');return}
   const b=boxes.find(b=>b&&b.c===L.colors[i]&&b.n<3);
   if(!b&&tray.length>=cap){el.classList.remove('shake');void el.getBoundingClientRect();el.classList.add('shake');return}
   done.add(i);el.remove();
   if(b)b.n++;else tray.push(L.colors[i]);
-  if(L.screws.every((x,j)=>x.p!==s.p||done.has(j))){gone.add(s.p);const pl=$('pl'+s.p);if(pl){pl.classList.add('fall');pl.style.pointerEvents='none'}}
+  settle(L,PL,done,gone,s.p,false);if(gone.has(s.p)){const pl=$('pl'+s.p);if(pl&&!pl.classList.contains('fall')){pl.classList.add('fall');pl.style.pointerEvents='none'}}
   fill();draw();
   if(done.size===L.screws.length){over=true;save.level++;store();setTimeout(()=>show('Cleared!',`Level ${save.level-1} done.`,'Next level',start),600)}
-  else if(tray.length>=cap&&!L.screws.some((x,j)=>!done.has(j)&&!blockedIn(x,L.plates,gone)&&boxes.some(b=>b&&b.c===L.colors[j]&&b.n<3))){over=true;setTimeout(()=>show('Tray full','No bolt can go anywhere.','Try again',start),300)}
+  else if(tray.length>=cap&&!L.screws.some((x,j)=>!done.has(j)&&!blockedIn(x,PL,gone)&&boxes.some(b=>b&&b.c===L.colors[j]&&b.n<3))){over=true;setTimeout(()=>show('Tray full','No bolt can go anywhere.','Try again',start),300)}
 });
+// swing physics: a damped pendulum around the last bolt
+let lastT=performance.now();
+function physics(now){const dt=Math.min(.04,(now-lastT)/1000);lastT=now;
+  for(const p of PL){if(!p.piv||gone.has(p.z))continue;
+    const len=Math.max(25,Math.hypot(p.x+p.w/2-p.px,p.y+p.h/2-p.py));
+    p.w+=-(2200/len)*Math.sin(p.ang-p.tgt)*dt;p.w*=Math.pow(.25,dt);p.ang+=p.w*dt;
+    const el=$('rot'+p.z);if(el)el.setAttribute('transform',`rotate(${(p.ang*180/Math.PI).toFixed(2)} ${p.px} ${p.py})`)}
+  requestAnimationFrame(physics)}
+requestAnimationFrame(physics);
 $('restart').addEventListener('click',start);
 $('extra').addEventListener('click',()=>{if(cap<6&&!over){cap=6;$('extra').disabled=true;draw()}});
 function show(t,x,btn,fn){$('mTitle').textContent=t;$('mText').textContent=x;$('mBtn').textContent=btn;$('modal').classList.add('show');$('mBtn').onclick=()=>{$('modal').classList.remove('show');fn()}}
-window.__bd={makeLevel,solve,TRAY};
+window.__bd={makeLevel,solve,TRAY,get PL(){return PL}};
 start();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(()=>{})}
 }
