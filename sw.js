@@ -1,6 +1,6 @@
 // Offline cache for every game on the shelf.
 // When you add or change a game, add its files below and bump VERSION.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const FILES = [
   './',
   'index.html',
@@ -19,7 +19,9 @@ const FILES = [
   'swarm/',
   'swarm/index.html',
   'cell/',
-  'cell/index.html'
+  'cell/index.html',
+  'scene-builder/',
+  'scene-builder/index.html'
 ];
 
 self.addEventListener('install', e => {
