@@ -12,6 +12,7 @@ Ad-free games that run offline on a phone, hosted free on GitHub Pages.
 - `hex-slide/` — tap hex tiles to slide them off the board
 - `bolt-drop/` — unscrew bolts into matching color boxes until every plate drops
 - `swarm/` and `cell/` — survive 10 minutes against a growing horde; both run on the shared engine in `survivor/`
+- `scene-builder/` — drag pieces onto their outlines to finish six scenes
 
 ## Adding a game
 1. Put it in its own folder with an `index.html`.
