@@ -1,6 +1,6 @@
 // Offline cache for every game on the shelf.
 // When you add or change a game, add its files below and bump VERSION.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const FILES = [
   './',
   'index.html',
@@ -9,7 +9,9 @@ const FILES = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'idle-tycoon/',
-  'idle-tycoon/index.html'
+  'idle-tycoon/index.html',
+  'hex-slide/',
+  'hex-slide/index.html'
 ];
 
 self.addEventListener('install', e => {
