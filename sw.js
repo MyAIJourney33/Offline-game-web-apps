@@ -1,6 +1,6 @@
 // Offline cache for every game on the shelf.
 // When you add or change a game, add its files below and bump VERSION.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const FILES = [
   './',
   'index.html',
@@ -13,7 +13,13 @@ const FILES = [
   'hex-slide/',
   'hex-slide/index.html',
   'bolt-drop/',
-  'bolt-drop/index.html'
+  'bolt-drop/index.html',
+  'survivor/engine.js',
+  'survivor/ui.css',
+  'swarm/',
+  'swarm/index.html',
+  'cell/',
+  'cell/index.html'
 ];
 
 self.addEventListener('install', e => {
