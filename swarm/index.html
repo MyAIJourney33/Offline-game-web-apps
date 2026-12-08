@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Swarm Survivor</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b3a2e">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../survivor/ui.css">
+<style>:root{--xp:#4fa3ff}</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud">
+  <div class="xp"><div id="xpf"></div></div>
+  <div class="row"><span id="lv">Lv 1</span><span id="time">0:00</span><span id="kills">0</span></div>
+  <div class="row"><a href="../">&larr; Games</a><button id="pause">Pause</button></div>
+</div>
+<div id="msg"></div>
+<div class="hint" id="hint">Drag anywhere to move. You attack on your own.</div>
+<div class="ov" id="lvlup"><div class="card"><h2>Level up!</h2><p>Pick one</p><div id="opts"></div></div></div>
+<div class="ov" id="over"><div class="card"><h2 id="oTitle"></h2><p id="oText"></p><button class="big" id="again">Play again</button><a class="big" href="../" style="margin-top:8px">All games</a></div></div>
+<script src="../survivor/engine.js"></script>
+<script>
+{
+const blob=(c,e,t,eyes)=>{
+  const wob=Math.sin(t*8+e.x*.05)*.08;
+  c.fillStyle=e.flash>0?'#fff':e.col;
+  c.beginPath();c.ellipse(e.x,e.y,e.r*(1+wob),e.r*(1-wob),0,0,7);c.fill();
+  c.fillStyle='#0003';c.beginPath();c.ellipse(e.x,e.y+e.r*.55,e.r*.8,e.r*.3,0,0,7);c.fill();
+  if(eyes){c.fillStyle='#fff';c.beginPath();c.arc(e.x-e.r*.35,e.y-e.r*.2,e.r*.25,0,7);c.arc(e.x+e.r*.35,e.y-e.r*.2,e.r*.25,0,7);c.fill();
+    c.fillStyle='#111';c.beginPath();c.arc(e.x-e.r*.3,e.y-e.r*.15,e.r*.12,0,7);c.arc(e.x+e.r*.4,e.y-e.r*.15,e.r*.12,0,7);c.fill()}
+  if(e.elite||e.boss){c.strokeStyle='#ffd166';c.lineWidth=3;c.beginPath();c.arc(e.x,e.y,e.r+4,0,7);c.stroke()}
+};
+Survivor({
+  key:'swarm-best',
+  bg:'#3c5a3f',
+  loseText:'Overrun!',
+  drawGround(c,cx,cy,W,H){c.strokeStyle='#ffffff10';c.lineWidth=2;const s=80,ox=((cx%s)+s)%s,oy=((cy%s)+s)%s;c.beginPath();for(let x=ox;x<W;x+=s){c.moveTo(x,0);c.lineTo(x,H)}for(let y=oy;y<H;y+=s){c.moveTo(0,y);c.lineTo(W,y)}c.stroke()},
+  weapons:{
+    shot:{name:'Blaster',col:'#ffd166'},
+    orbit:{name:'Saw Blades',col:'#c8d3e0'},
+    pulse:{name:'Shockwave',col:'#7fd1ff'},
+    strike:{name:'Lightning',col:'#fff27a'}
+  },
+  enemies:[
+    {name:'Slime',r:12,hp:9,spd:55,dmg:10,col:'#7ed957',xp:1,from:0},
+    {name:'Bat-blob',r:10,hp:10,spd:95,dmg:8,col:'#b48ef0',xp:1,from:45},
+    {name:'Brute',r:18,hp:45,spd:45,dmg:20,col:'#e8735a',xp:3,from:120},
+    {name:'Spitter',r:14,hp:30,spd:70,dmg:14,col:'#4fc3c9',xp:2,from:240},
+    {name:'Tank',r:24,hp:140,spd:38,dmg:30,col:'#a2774c',xp:6,from:390}
+  ],
+  boss:{name:'King Slime',r:46,hp:900,spd:52,dmg:40,col:'#5fbf3c',xp:60},
+  drawEnemy(c,e,t){blob(c,e,t,true)},
+  drawGem(c,g){
+    if(g.type==='xp'){c.fillStyle=g.v>=5?'#ff6bd6':g.v>=2?'#62e0a1':'#4fa3ff';c.beginPath();c.moveTo(g.x,g.y-6);c.lineTo(g.x+5,g.y);c.lineTo(g.x,g.y+6);c.lineTo(g.x-5,g.y);c.fill()}
+    else if(g.type==='heal'){c.fillStyle='#ff5a5f';c.fillRect(g.x-7,g.y-2.5,14,5);c.fillRect(g.x-2.5,g.y-7,5,14)}
+    else if(g.type==='mag'){c.strokeStyle='#e24';c.lineWidth=4;c.beginPath();c.arc(g.x,g.y,6,Math.PI,0);c.stroke()}
+    else {c.fillStyle='#c98a2e';c.fillRect(g.x-9,g.y-7,18,14);c.fillStyle='#ffd166';c.fillRect(g.x-9,g.y-2,18,3)}
+  },
+  drawOrbit(c,x,y,a){c.save();c.translate(x,y);c.rotate(a*4);c.fillStyle='#c8d3e0';c.beginPath();for(let i=0;i<8;i++){const r=i%2?6:12,aa=i/8*Math.PI*2;c.lineTo(Math.cos(aa)*r,Math.sin(aa)*r)}c.fill();c.fillStyle='#556';c.beginPath();c.arc(0,0,3,0,7);c.fill();c.restore()},
+  drawPlayer(c,p,t){
+    const b=Math.sin(t*10)*1.5;
+    c.fillStyle='#0004';c.beginPath();c.ellipse(p.x,p.y+p.r,p.r,p.r*.35,0,0,7);c.fill();
+    c.fillStyle='#f2f4f7';c.beginPath();c.roundRect(p.x-p.r,p.y-p.r+b,p.r*2,p.r*2,7);c.fill();
+    c.fillStyle='#24324a';c.beginPath();c.roundRect(p.x-p.r+4+(p.face>0?2:-2),p.y-p.r+5+b,p.r*2-8,p.r*.8,4);c.fill();
+    c.fillStyle='#7fd1ff';c.fillRect(p.x+(p.face>0?2:-8),p.y-p.r+8+b,6,3);
+    c.fillStyle='#ffd166';c.beginPath();c.arc(p.x,p.y-p.r-4+b,3,0,7);c.fill();
+  }
+});
+setTimeout(()=>{const h=document.getElementById('hint');h.style.opacity=0},5000);
+if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
