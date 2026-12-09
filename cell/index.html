@@ -84,28 +84,60 @@ const SK={
 const WEAP=['shot','blade','star','zap','frost'],MAXW=4,MAXL=5;
 
 // ---------- germ paths: chains wind back and forth down the screen ----------
-function makePath(rows,startLeft){
-  const top=150,bottom=LH-158,pts=[],gap=(bottom-top)/rows,L=34,R=366;
-  let y=top,left=startLeft;
-  pts.push([left?-40:440,y]);
+const TOP=()=>150, BOT=()=>LH-158, RING=52;
+const CEN=()=>({x:200,y:TOP()+(BOT()+28-TOP())/2});
+const fin=pts=>{const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{pts,cum,len:cum[cum.length-1]}};
+// rows that snake back and forth between xL and xR, then drop into the wall
+function zig(rows,startLeft,xL=34,xR=366,fromTop=false){
+  const top=TOP(),bottom=BOT(),pts=[],gap=(bottom-top)/rows;let y=top,left=startLeft;
+  if(fromTop)pts.push([left?xL:xR,top-90],[left?xL:xR,top]);else pts.push([left?-40:440,y]);
   for(let i=0;i<rows;i++){
-    const xEnd=left?R:L;pts.push([xEnd,y]);
+    const xEnd=left?xR:xL;pts.push([xEnd,y]);
     if(i<rows-1){const cx=xEnd,cy=y+gap/2,r=gap/2;for(let k=1;k<=10;k++){const a=-Math.PI/2+Math.PI*k/10;pts.push([cx+(left?1:-1)*Math.cos(a)*r,cy+Math.sin(a)*r])}}
     y+=gap;left=!left;
   }
-  const last=pts[pts.length-1];pts.push([last[0],bottom+28]);
-  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  return{pts,cum,len:cum[cum.length-1]};
+  const last=pts[pts.length-1];pts.push([last[0],bottom+28]);return fin(pts);
 }
+// columns that weave down and up across the screen (odd count so the last one goes down)
+function cols(n,fromLeft){
+  const top=TOP(),bottom=BOT(),xs=[];for(let i=0;i<n;i++)xs.push(40+i*320/(n-1));if(!fromLeft)xs.reverse();
+  const r=(xs[1]-xs[0])/2,ar=Math.abs(r),pts=[[xs[0],top-90]];
+  for(let i=0;i<n;i++){const down=i%2===0,x=xs[i],yEnd=down?bottom-ar:top+ar;pts.push([x,yEnd]);
+    if(i<n-1)for(let k=1;k<=10;k++){const a=Math.PI*k/10;pts.push([x+r-r*Math.cos(a),yEnd+(down?1:-1)*ar*Math.sin(a)])}}
+  pts.push([xs[n-1],bottom+28]);return fin(pts);
+}
+// two stacked loop-de-loops, one each way, then a dive at the wall
+function loops(cw){
+  const top=TOP(),bottom=BOT(),R=Math.min(110,(bottom-top)/5.2),c1=top+R+10,c2=bottom-R-30,pts=[[200,top-90]];
+  const loop=(cy,dir)=>{for(let k=0;k<=54;k++){const a=-Math.PI/2+dir*k/54*3*Math.PI;pts.push([200+Math.cos(a)*R,cy+Math.sin(a)*R])}};
+  loop(c1,cw?1:-1);loop(c2,cw?-1:1);pts.push([200,bottom+28]);return fin(pts);
+}
+// a wavy lane straight down
+function lane(x,ph){const top=TOP(),bottom=BOT(),pts=[];for(let y=top-90;y<bottom+28;y+=8)pts.push([x+Math.sin((y-top)/70+ph)*26,y]);pts.push([x+Math.sin((bottom+28-top)/70+ph)*26,bottom+28]);return fin(pts)}
+// a spiral that winds in to the ring around the heart
+function spiral(turns,cw,ph){const c=CEN(),pts=[],r0=250,N=Math.round(turns*60);for(let k=0;k<=N;k++){const f=k/N,r=r0+(RING-r0)*f,a=ph+(cw?1:-1)*f*turns*2*Math.PI;pts.push([c.x+Math.cos(a)*r,c.y+Math.sin(a)*r*1.25])}return fin(pts)}
+const LAYOUTS=[
+  {name:'Zig-Zag',make:w=>[zig(4+(w%3),w%2===1)]},
+  {name:'Spiral',center:true,make:w=>[spiral(2.5+(w%3)*.5,w%2===0,w%2?0:Math.PI)]},
+  {name:'Two Fronts',hp:.9,make:w=>[zig(5+(w%2),true,22,172,true),zig(5+(w%2),false,228,378,true)]},
+  {name:'Columns',make:w=>[cols(w%3===0?3:5,w%2===1)]},
+  {name:'Loop-de-Loop',make:w=>[loops(w%2===1)]},
+  {name:'Germ Rain',hp:.5,n:.8,spd:30,make:w=>{const out=[];for(let i=0;i<3;i++)out.push(lane(60+i*140,i*1.3+w));return out}}
+];
+const layoutOf=st=>LAYOUTS[(st-1)%LAYOUTS.length];
+const speedFor=path=>Math.max(30,Math.min(58,path.len/42));
+const segDist=(x,y,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/l));return Math.hypot(x-ax-t*dx,y-ay-t*dy)};
 function at(path,s){const c=path.cum;let i=1;while(i<c.length-1&&c[i]<s)i++;const t=Math.max(0,Math.min(1,(s-c[i-1])/(c[i]-c[i-1]||1))),a=path.pts[i-1],b=path.pts[i];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
 
 // ---------- game state ----------
-let G;
+let G,hintT;
 const WAVES=8;
 function newGame(st=save.stage){
-  G={t:0,stage:st,wave:0,waveTimer:2,boss:false,bossDone:false,kills:0,lvl:1,xp:0,paused:false,over:false,
+  const LY=layoutOf(st);
+  G={layout:LY,center:!!LY.center,aim:-Math.PI/2,t:0,stage:st,wave:0,waveTimer:2,boss:false,bossDone:false,kills:0,lvl:1,xp:0,paused:false,over:false,
      x:200,wall:100,wallMax:100,sk:{shot:1},pk:{power:0,haste:0,crit:0,wall:0},cd:{},en:[],shots:[],blades:[],fx:[],pops:[],spawnQ:[],pending:0};
-  $('stg').textContent=`Stage ${st}: ${['Sniffle','Fever','Flu Front','Germ Storm','Plague Rush','Outbreak'][(st-1)%6]}`;
+  $('stg').textContent=`Stage ${st}: ${LY.name}`;
+  $('hint').textContent=LY.center?'Slide left and right to turn your aim. Protect the ring!':'Slide left and right to aim. Don\'t let germs reach the wall.';$('hint').style.opacity=1;clearTimeout(hintT);hintT=setTimeout(()=>$('hint').style.opacity=0,6000);
   $('over').classList.remove('show');$('lvlup').classList.remove('show');
 }
 const hpScale=()=>14*Math.pow(1.22,G.stage-1)*Math.pow(1.3,G.wave-1);
@@ -114,25 +146,29 @@ const need=l=>Math.floor(4+l*3+l*l*.3);
 const TYPES=[{col:'#c98b6b',r:11},{col:'#8fd14f',r:11},{col:'#b06ad9',r:12},{col:'#5fb7e8',r:11}];
 function startWave(){
   G.wave++;
-  const path=makePath(4+((G.wave+G.stage)%3),G.wave%2===1);
-  const n=16+G.wave*4+G.stage*2,hp=hpScale(),type=TYPES[(G.wave+G.stage)%TYPES.length];
-  const chestAt=G.wave%2===0?Math.floor(n/2):-1;
-  for(let i=0;i<n;i++)G.spawnQ.push({delay:i*.48,path,hp:i===chestAt?hp*6:hp,chest:i===chestAt,type,chain:'w'+G.wave});
-  G.pending+=n;
+  const LY=G.layout,paths=LY.make(G.wave),total=(16+G.wave*4+G.stage*2)*(LY.n||1),hp=hpScale()*(LY.hp||1),type=TYPES[(G.wave+G.stage)%TYPES.length];
+  const per=Math.ceil(total*(paths.length>1?1.2:1)/paths.length);
+  paths.forEach((path,pi)=>{
+    const spd=LY.spd||speedFor(path),gap=25/spd,off=pi*1.2,chestAt=G.wave%2===0&&pi===0?Math.floor(per/2):-1;
+    for(let i=0;i<per;i++)G.spawnQ.push({delay:off+i*gap,path,spd,hp:i===chestAt?hp*6:hp,chest:i===chestAt,type,chain:'w'+G.wave+'-'+pi});
+    G.pending+=per;
+  });
+  G.spawnQ.sort((a,b)=>a.delay-b.delay);
   flash('Wave '+G.wave+' / '+WAVES);
 }
 function startBoss(){
-  G.boss=true;const path=makePath(4,true);
-  G.spawnQ.push({delay:0,path,hp:hpScale()*90,boss:true,type:{col:'#6fd13a',r:28},chain:'boss'});
-  for(let i=1;i<=14;i++)G.spawnQ.push({delay:.9+i*1.15,path,hp:hpScale()*1.3,type:TYPES[0],chain:'boss'});
+  G.boss=true;const path=G.layout.make(G.stage)[0],spd=speedFor(path)*.45;
+  const bhp=hpScale()*90*(G.layout.hp||1)*Math.min(1,.4+path.len/3000); // shorter routes get a softer boss
+  G.spawnQ.push({delay:0,path,spd,hp:bhp,boss:true,type:{col:'#6fd13a',r:28},chain:'boss'});
+  for(let i=1;i<=14;i++)G.spawnQ.push({delay:(42+(i-1)*25)/spd+.1,path,spd,hp:hpScale()*1.3,type:TYPES[0],chain:'boss'});
   G.pending+=15;
   flash('Boss: Mega Virus!');
 }
 
-// ---------- input: slide left and right only ----------
+// ---------- input: slide left/right (or turn your aim on the spiral stage) ----------
 let drag=null;
-cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,gx:G.x};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(drag&&!G.paused)G.x=Math.max(24,Math.min(376,drag.gx+(e.clientX-drag.x)/K))});
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,gx:G.x,ga:G.aim};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag||G.paused)return;const dx=(e.clientX-drag.x)/K;if(G.center)G.aim=drag.ga+dx*.014;else G.x=Math.max(24,Math.min(376,drag.gx+dx))});
 const up=()=>drag=null;cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 const keys={};addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>keys[e.key]=0);
 
@@ -150,13 +186,14 @@ const baseY=()=>LH-130, heartY=()=>LH-64;
 function step(dt){
   if(G.paused||G.over)return;
   G.t+=dt;
-  if(keys.ArrowLeft)G.x=Math.max(24,G.x-260*dt);if(keys.ArrowRight)G.x=Math.min(376,G.x+260*dt);
-  if(window.__cellBot)G.x+=Math.max(-260*dt,Math.min(260*dt,window.__cellBot(G)-G.x));
+  if(G.center){if(keys.ArrowLeft)G.aim-=2.6*dt;if(keys.ArrowRight)G.aim+=2.6*dt}
+  else{if(keys.ArrowLeft)G.x=Math.max(24,G.x-260*dt);if(keys.ArrowRight)G.x=Math.min(376,G.x+260*dt)}
+  if(window.__cellBot){const v=window.__cellBot(G);if(G.center){let d=v-G.aim;d=Math.atan2(Math.sin(d),Math.cos(d));G.aim+=Math.max(-4*dt,Math.min(4*dt,d))}else G.x+=Math.max(-260*dt,Math.min(260*dt,v-G.x))}
   // waves
   // the next wave starts a few seconds after the last one finishes entering, so chains overlap
   if(!G.spawnQ.length&&!G.boss&&(G.wave<WAVES||G.pending<=0)){G.waveTimer-=dt;if(G.waveTimer<=0){G.waveTimer=G.wave<WAVES?4:1;if(G.wave<WAVES)startWave();else startBoss()}}
   for(const q of G.spawnQ)q.delay-=dt;
-  while(G.spawnQ.length&&G.spawnQ[0].delay<=0){const q=G.spawnQ.shift();G.en.push({chain:q.chain,path:q.path,s:0,hp:q.hp,max:q.hp,chest:q.chest,boss:q.boss,type:q.type,r:q.boss?28:q.chest?14:q.type.r,spd:q.boss?22:52,slow:0,flash:0,x:-50,y:-50})}
+  while(G.spawnQ.length&&G.spawnQ[0].delay<=0){const q=G.spawnQ.shift();G.en.push({chain:q.chain,path:q.path,s:0,hp:q.hp,max:q.hp,chest:q.chest,boss:q.boss,type:q.type,r:q.boss?28:q.chest?14:q.type.r,spd:q.spd,slow:0,flash:0,x:-50,y:-50})}
   // move germs along their path
   // Each wave is one chain. The rear germ drives the chain forward; germs in
   // contact get pushed along, and a piece of chain with a gap behind it slides
@@ -172,13 +209,16 @@ function step(dt){
   for(const e of G.en){
     if(e.hp<=0)continue;
     [e.x,e.y]=at(e.path,e.s);
-    if(e.s>=e.path.len){G.wall-=e.boss?60:e.chest?15:6;e.hp=0;e.leaked=true;G.fx.push({k:'boom',x:e.x,y:baseY(),t:0})}
+    if(e.s>=e.path.len){G.wall-=e.boss?60:e.chest?15:6;e.hp=0;e.leaked=true;G.fx.push({k:'boom',x:e.x,y:G.center?e.y:baseY(),t:0})}
   }
-  const cm=cdMul(),hx=G.x,hy=heartY();
+  const cm=cdMul(),hx=G.center?CEN().x:G.x,hy=G.center?CEN().y:heartY();
   const ready=k=>{G.cd[k]=(G.cd[k]||0)-dt;if(G.cd[k]<=0){G.cd[k]=SK[k].cd[G.sk[k]-1]*cm;return true}return false};
   // capsule shot: straight up from the heart
-  if(G.sk.shot&&ready('shot')){const l=G.sk.shot-1,n=SK.shot.n[l];for(let i=0;i<n;i++)G.shots.push({x:hx+(i-(n-1)/2)*9,y:hy-16,d:SK.shot.dmg[l]})}
-  for(const b of G.shots){b.y-=760*dt;for(const e of G.en){if(e.hp>0&&Math.abs(e.x-b.x)<e.r+3&&Math.abs(e.y-b.y)<e.r+6){hit(e,b.d);b.dead=true;break}}if(b.y<60)b.dead=true}
+  if(G.sk.shot&&ready('shot')){const l=G.sk.shot-1,n=SK.shot.n[l],a=G.center?G.aim:-Math.PI/2,ux=Math.cos(a),uy=Math.sin(a);
+    for(let i=0;i<n;i++){const o=(i-(n-1)/2)*9;G.shots.push({x:hx+ux*16-uy*o,y:hy+uy*16+ux*o,vx:ux*760,vy:uy*760,d:SK.shot.dmg[l]})}}
+  for(const b of G.shots){const px=b.x,py=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;
+    for(const e of G.en){if(e.hp>0&&segDist(e.x,e.y,px,py,b.x,b.y)<e.r+4){hit(e,b.d);b.dead=true;break}}
+    if(b.y<60||b.y>LH+20||b.x<-20||b.x>420)b.dead=true}
   G.shots=G.shots.filter(b=>!b.dead);
   // blades: thrown at the germs closest to the wall, slice through, come back
   if(G.sk.blade&&ready('blade')){const l=G.sk.blade-1,f=front();for(let i=0;i<SK.blade.n[l];i++){const tg=f[i]||f[0];if(!tg)break;const a=Math.atan2(tg.y-hy,tg.x-hx)+(i?(i%2?.25:-.25):0);G.blades.push({x:hx,y:hy,vx:Math.cos(a)*520,vy:Math.sin(a)*520,d:SK.blade.dmg[l],out:.75,hits:new Set(),rot:0})}}
@@ -260,7 +300,7 @@ function draw(){
   const paths=new Set(G.en.map(e=>e.path));ctx.strokeStyle='#ffffff09';ctx.lineWidth=26;ctx.lineCap='round';ctx.lineJoin='round';
   for(const p of paths){ctx.beginPath();p.pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()}
   for(const e of G.en)germ(e,t);
-  ctx.fillStyle='#ffb86b';for(const b of G.shots){ctx.beginPath();ctx.roundRect(b.x-3,b.y-8,6,16,3);ctx.fill()}
+  ctx.fillStyle='#ffb86b';for(const b of G.shots){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx)+Math.PI/2);ctx.beginPath();ctx.roundRect(-3,-8,6,16,3);ctx.fill();ctx.restore()}
   for(const b of G.blades){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.fillStyle='#3aa0ff';ctx.beginPath();ctx.moveTo(0,-14);ctx.quadraticCurveTo(12,0,0,14);ctx.quadraticCurveTo(5,0,0,-14);ctx.fill();ctx.fillStyle='#d6ecff';ctx.fillRect(-3,-3,6,6);ctx.restore()}
   for(const f of G.fx){
     if(f.k==='met'){const k=Math.min(1,f.t/.35);if(k<1){const mx=f.x+(1-k)*60,my=f.y-(1-k)*200;ctx.strokeStyle='#ffd16688';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(mx+20,my-60);ctx.stroke();ctx.fillStyle='#ff8f5a';ctx.beginPath();ctx.arc(mx,my,8,0,7);ctx.fill()}else{ctx.globalAlpha=Math.max(0,1-(f.t-.35)/.35);ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(f.x,f.y,40*(.6+(f.t-.35)),0,7);ctx.fill();ctx.globalAlpha=1}}
@@ -269,17 +309,19 @@ function draw(){
     else if(f.k==='boom'){ctx.globalAlpha=1-f.t/.3;ctx.fillStyle='#ff4d6d';ctx.beginPath();ctx.arc(f.x,f.y,24,0,7);ctx.fill();ctx.globalAlpha=1}
   }
   // the wall
-  const by=baseY();ctx.fillStyle='#5b5478';ctx.fillRect(0,by,400,12);ctx.fillStyle='#7c74a3';for(let x=0;x<400;x+=20)ctx.fillRect(x+2,by+2,16,8);
+  let by=baseY();
+  if(G.center){const c=CEN();ctx.strokeStyle='#5b5478';ctx.lineWidth=12;ctx.beginPath();ctx.ellipse(c.x,c.y,RING,RING*1.25,0,0,7);ctx.stroke();ctx.strokeStyle='#7c74a3';ctx.lineWidth=7;ctx.setLineDash([12,5]);ctx.beginPath();ctx.ellipse(c.x,c.y,RING,RING*1.25,0,0,7);ctx.stroke();ctx.setLineDash([]);by=LH-92}
+  else{ctx.fillStyle='#5b5478';ctx.fillRect(0,by,400,12);ctx.fillStyle='#7c74a3';for(let x=0;x<400;x+=20)ctx.fillRect(x+2,by+2,16,8)}
   ctx.fillStyle='#0009';ctx.beginPath();ctx.roundRect(80,by+18,240,14,7);ctx.fill();ctx.fillStyle=G.wall/G.wallMax>.3?'#5fd39a':'#ff4d6d';ctx.beginPath();ctx.roundRect(80,by+18,240*Math.max(0,G.wall/G.wallMax),14,7);ctx.fill();
   ctx.font='800 10px -apple-system,system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('WALL '+Math.max(0,Math.ceil(G.wall))+' / '+G.wallMax,200,by+29);
   // the heart
-  const hx=G.x,hy=heartY(),s=1+Math.sin(t*6)*.05,r=16*s;
+  const hx=G.center?CEN().x:G.x,hy=G.center?CEN().y:heartY(),s=1+Math.sin(t*6)*.05,r=16*s;
   ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(hx,hy+r+2,r,r*.3,0,0,7);ctx.fill();
   ctx.fillStyle='#ff3b5c';ctx.beginPath();ctx.moveTo(hx,hy+r);ctx.bezierCurveTo(hx-r*1.5,hy,hx-r*1.1,hy-r*1.3,hx,hy-r*.5);ctx.bezierCurveTo(hx+r*1.1,hy-r*1.3,hx+r*1.5,hy,hx,hy+r);ctx.fill();
   ctx.fillStyle='#ffffff70';ctx.beginPath();ctx.ellipse(hx-r*.45,hy-r*.45,r*.22,r*.14,-.6,0,7);ctx.fill();
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hx-r*.3,hy-r*.05,3,0,7);ctx.arc(hx+r*.3,hy-r*.05,3,0,7);ctx.fill();
   ctx.fillStyle='#ffd166';const cy=hy-r*.75;ctx.beginPath();ctx.moveTo(hx-9,cy);ctx.lineTo(hx-9,cy-9);ctx.lineTo(hx-4,cy-4);ctx.lineTo(hx,cy-11);ctx.lineTo(hx+4,cy-4);ctx.lineTo(hx+9,cy-9);ctx.lineTo(hx+9,cy);ctx.fill();
-  ctx.strokeStyle='#ffffff18';ctx.lineWidth=2;ctx.setLineDash([4,8]);ctx.beginPath();ctx.moveTo(hx,hy-24);ctx.lineTo(hx,110);ctx.stroke();ctx.setLineDash([]);
+  ctx.strokeStyle='#ffffff18';ctx.lineWidth=2;ctx.setLineDash([4,8]);ctx.beginPath();if(G.center){ctx.strokeStyle='#ffffff40';ctx.moveTo(hx+Math.cos(G.aim)*26,hy+Math.sin(G.aim)*26);ctx.lineTo(hx+Math.cos(G.aim)*320,hy+Math.sin(G.aim)*320)}else{ctx.moveTo(hx,hy-24);ctx.lineTo(hx,110)}ctx.stroke();ctx.setLineDash([]);
   ctx.textAlign='center';for(const p of G.pops){ctx.globalAlpha=1-p.t/.7;ctx.font='800 13px -apple-system,system-ui,sans-serif';ctx.lineWidth=3;ctx.strokeStyle='#000a';ctx.strokeText(p.v,p.x,p.y-p.t*30);ctx.fillStyle=p.c;ctx.fillText(p.v,p.x,p.y-p.t*30)}ctx.globalAlpha=1;
 }
 function hud(){
@@ -293,9 +335,8 @@ let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);draw();hud();if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').classList.remove('show')}requestAnimationFrame(loop)}
 $('pause').onclick=()=>{if(G.over||$('lvlup').classList.contains('show'))return;G.paused=!G.paused;$('pause').textContent=G.paused?'▶':'II'};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!G.over&&!$('lvlup').classList.contains('show')){G.paused=true;$('pause').textContent='▶'}});
-setTimeout(()=>$('hint').style.opacity=0,6000);
 newGame();requestAnimationFrame(loop);
-window.__cell={step,get G(){return G},newGame,setStage:s=>{save.stage=s;store();newGame()}};
+window.__cell={cen:CEN,step,get G(){return G},newGame,setStage:s=>{save.stage=s;store();newGame()}};
 if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(()=>{})}
 }
 </script>
