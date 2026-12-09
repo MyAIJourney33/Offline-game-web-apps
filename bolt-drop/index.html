@@ -73,8 +73,8 @@ const covers=(p,s)=>{let x=s.x,y=s.y;if(p.ang){const dx=x-p.px,dy=y-p.py,c=Math.
 // A plate held by one bolt swings until its center hangs straight below that bolt.
 function hang(p,b){const cx=p.x+p.w/2,cy=p.y+p.h/2;if(Math.hypot(cx-b.x,cy-b.y)<6)return 0;let t=Math.PI/2-Math.atan2(cy-b.y,cx-b.x);while(t>Math.PI)t-=2*Math.PI;while(t<=-Math.PI)t+=2*Math.PI;return t}
 // Apply a removed bolt to plate pz: hang from the last bolt, or fall when none are left.
-function settle(L,pls,done,gone,pz,instant){const left=L.screws.filter((b,j)=>b.p===pz&&!done.has(j)),p=pls.find(q=>q.z===pz);if(!p)return;if(!left.length){gone.add(pz);return}if(left.length===1&&!p.piv){p.piv=true;p.px=left[0].x;p.py=left[0].y;p.tgt=hang(p,left[0]);p.w=.4*Math.sign(p.tgt||1);if(instant)p.ang=p.tgt}}
-const plateCopies=(L,done,gone,instant)=>{const pls=L.plates.map(p=>({...p,ang:0,w:0}));pls.forEach(p=>settle(L,pls,done,gone,p.z,instant));return pls};
+function settle(L,pls,done,gone,pz,instant){const left=L.screws.filter((b,j)=>b.p===pz&&!done.has(j)),p=pls.find(q=>q.z===pz);if(!p)return;if(!left.length){gone.add(pz);return}if(left.length===1&&!p.piv){p.piv=true;p.px=left[0].x;p.py=left[0].y;p.tgt=hang(p,left[0]);p.av=.4*Math.sign(p.tgt||1);if(instant)p.ang=p.tgt}}
+const plateCopies=(L,done,gone,instant)=>{const pls=L.plates.map(p=>({...p,ang:0,av:0})); /* av = swing speed; w is the plate's width */pls.forEach(p=>settle(L,pls,done,gone,p.z,instant));return pls};
 function blockedIn(s,plates,gone){return plates.some(p=>p.z>s.p&&!gone.has(p.z)&&covers(p,s))}
 function layout(n,rand){
   const np=Math.min(3+n,14),plates=[],screws=[];
@@ -163,7 +163,7 @@ let lastT=performance.now();
 function physics(now){const dt=Math.min(.04,(now-lastT)/1000);lastT=now;
   for(const p of PL){if(!p.piv||gone.has(p.z))continue;
     const len=Math.max(25,Math.hypot(p.x+p.w/2-p.px,p.y+p.h/2-p.py));
-    p.w+=-(2200/len)*Math.sin(p.ang-p.tgt)*dt;p.w*=Math.pow(.25,dt);p.ang+=p.w*dt;
+    p.av+=-(2200/len)*Math.sin(p.ang-p.tgt)*dt;p.av*=Math.pow(.03,dt);p.ang+=p.av*dt;
     const el=$('rot'+p.z);if(el)el.setAttribute('transform',`rotate(${(p.ang*180/Math.PI).toFixed(2)} ${p.px} ${p.py})`)}
   requestAnimationFrame(physics)}
 requestAnimationFrame(physics);
