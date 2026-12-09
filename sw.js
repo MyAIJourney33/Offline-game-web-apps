@@ -1,6 +1,6 @@
 // Offline cache for every game on the shelf.
 // When you add or change a game, add its files below and bump VERSION.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const FILES = [
   './',
   'index.html',
