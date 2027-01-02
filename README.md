@@ -14,6 +14,7 @@ Ad-free games that run offline on a phone, hosted free on GitHub Pages.
 - `swarm/` — survive 10 minutes against a growing horde (shared engine in `survivor/`)
 - `cell/` — lane defense: slide your heart along the wall and shoot down snaking germ chains, wave by wave
 - `scene-builder/` — drag pieces onto their outlines to finish six scenes
+- `turf/` — Turf Trail: draw loops to claim land against bots of mixed skill (solo or teams), heroes, world tour, missions, leagues
 
 ## Adding a game
 1. Put it in its own folder with an `index.html`.

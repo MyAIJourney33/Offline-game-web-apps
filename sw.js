@@ -1,6 +1,6 @@
 // Offline cache for every game on the shelf.
 // When you add or change a game, add its files below and bump VERSION.
-const VERSION = 'v11';
+const VERSION = 'v12';
 const FILES = [
   './',
   'index.html',
@@ -21,7 +21,11 @@ const FILES = [
   'cell/',
   'cell/index.html',
   'scene-builder/',
-  'scene-builder/index.html'
+  'scene-builder/index.html',
+  'turf/',
+  'turf/index.html',
+  'turf/data.js',
+  'turf/engine.js'
 ];
 
 self.addEventListener('install', e => {
