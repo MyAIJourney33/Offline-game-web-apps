@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Turf Trail</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#18a05e">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#18a05e;color:#fff;font:16px/1.3 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.t{text-shadow:0 2px 0 #0d3b2e,0 0 2px #0d3b2e}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(120% 70% at 50% 0%,#5fe0a0,#18a05e 55%,#0f7a4a)}
+.top{display:flex;justify-content:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px;position:relative}
+.top a{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 10px);color:#fff;text-decoration:none;background:#0d3b2e66;border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px}
+.pill{display:flex;align-items:center;gap:6px;background:#0d3b2e;border-radius:999px;padding:4px 14px 4px 4px;font-weight:900;font-variant-numeric:tabular-nums}
+.coin{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff59a,#ffc21a 55%,#e08a00);border:2px solid #b36b00;display:inline-block}
+.star{color:#ffd23f}
+main{flex:1;overflow-y:auto;padding:6px 14px 110px;-webkit-overflow-scrolling:touch}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#e6fff2;border-top:3px solid #0d3b2e;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;min-height:66px;color:#0d3b2e;font-weight:900;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
+nav button.on{background:#18a05e;color:#fff}
+nav i{font-style:normal;font-size:24px;line-height:1}
+nav .dot{position:absolute;top:6px;right:22%;width:12px;height:12px;border-radius:50%;background:#ff3b3b;border:2px solid #fff;display:none}
+nav .dot.on{display:block}
+h2{margin:8px 2px 10px;font-size:24px}
+.band{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:8px 14px;margin:14px 0 10px;font-weight:900;font-size:20px;box-shadow:0 4px 0 #0003}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.card{background:linear-gradient(#e4fff0,#a6ecc6);border:3px solid #fff;border-radius:18px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#0d3b2e;font-weight:900;box-shadow:0 4px 0 #0d3b2e55;position:relative}
+.card canvas{width:100%;aspect-ratio:1}
+.card.sel{outline:4px solid #7dff5a}
+.card.lock canvas{filter:brightness(.8) saturate(.85)}
+.card small{font-size:12px}
+.card .buy{background:#6bdc3a;color:#fff;border-radius:10px;padding:4px 8px;font-size:13px;box-shadow:0 3px 0 #2e8a12;min-height:32px}
+.card .buy:disabled{background:#8fa6c9;box-shadow:0 3px 0 #5d7190}
+.ab{position:absolute;top:4px;left:4px;display:flex;gap:2px}
+.ab span{width:22px;height:22px;border-radius:50%;background:#fff;color:#8b2cff;font-size:14px;display:grid;place-items:center;box-shadow:0 2px 0 #0003}
+.big{display:block;width:100%;min-height:56px;border-radius:18px;font-size:22px;font-weight:900;box-shadow:0 5px 0 #0004;margin-top:10px}
+.g{background:linear-gradient(#8cf04f,#46c41c);color:#fff}.y{background:linear-gradient(#ffe45c,#ffbf00);color:#5a3a00}.b{background:#0d3b2e;color:#fff}
+/* home */
+.home{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:4px}
+.island{width:min(320px,80vw);aspect-ratio:1.2;border-radius:50%;background:radial-gradient(#ffffff,#eafff3 60%,#9eeec4 61%,#5fe0a000 75%);display:grid;place-items:center;position:relative}
+#heroBig{width:60%;aspect-ratio:1}
+.country{background:#ffffffee;color:#0d3b2e;border-radius:16px;padding:8px 14px;text-align:center;font-weight:900;min-width:230px;box-shadow:0 4px 0 #0d3b2e44}
+.bar{height:16px;background:#0d3b2e;border-radius:10px;overflow:hidden;margin-top:6px}
+.bar>div{height:100%;background:linear-gradient(90deg,#5fe0a0,#7dff5a);width:0}
+.seg{display:flex;background:#0d3b2e88;border-radius:14px;padding:4px;gap:4px;width:min(340px,100%)}
+.seg button{background:none;flex:1;min-height:40px;border-radius:10px;font-weight:900;color:#cdeedd}
+.seg button.on{background:#fff;color:#0d3b2e}
+#play{width:130px;height:130px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffc2ad,#ff6a4d 50%,#d9402a);border:5px solid #0d3b2e;box-shadow:0 7px 0 #0d3b2e;font-size:56px;color:#fff;text-shadow:0 3px 0 #a02a18;margin-top:6px}
+#play:active{transform:translateY(4px);box-shadow:0 3px 0 #0d3b2e}
+.league{display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#c44dff,#ff5fd7);border-radius:16px;padding:8px 14px;font-weight:900;width:min(340px,100%);box-shadow:0 4px 0 #0004}
+.badge{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;border:3px solid #fff}
+/* world */
+.cont{background:#ffffff22;border-radius:18px;padding:10px;margin-bottom:12px}
+.cont.lock{opacity:.55}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ct{background:#1f9d4a;border-radius:12px;padding:8px 10px;font-weight:900;display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.ct.todo{background:#e7f1f8;color:#7b8aa6}
+.ct.cur{background:#ffd400;color:#5a3a00;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{transform:scale(1.03)}}
+/* missions */
+.tabs{display:flex;background:#0d3b2e;border-radius:16px;padding:4px;gap:4px;margin-bottom:12px}
+.tabs button{background:none;color:#cdeedd;flex:1;min-height:44px;border-radius:12px;font-weight:900;font-size:18px}
+.tabs button.on{background:#ffe45c;color:#5a3a00}
+.mis{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:10px;align-items:center;background:#eafff3;color:#0d3b2e;border-radius:16px;padding:10px 12px;margin-bottom:10px;font-weight:900}
+.mis .pb{height:20px;background:#0d3b2e;border-radius:10px;overflow:hidden;position:relative;margin-top:6px}
+.mis .pb div{height:100%;background:#7dff5a}
+.mis .pb span{position:absolute;inset:0;text-align:center;color:#fff;font-size:13px;line-height:20px}
+.mis .rw{background:#c6f3da;border-radius:12px;min-height:56px;display:grid;place-items:center;text-align:center;font-size:15px}
+.mis.done{background:#a8f07a}
+.mis.done .rw{background:#ffe45c;color:#5a3a00;animation:pulse 1s infinite}
+.mis.claimed{opacity:.55}
+/* shop */
+.chests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chest{border-radius:18px;padding:12px;text-align:center;font-weight:900;border:3px solid #fff;box-shadow:0 4px 0 #0004}
+.chest .art{font-size:48px;line-height:1.2}
+.chest button{width:100%;min-height:44px;border-radius:12px;background:#fff;color:#0d3b2e;font-weight:900;margin-top:6px}
+.chest button:disabled{opacity:.5}
+/* game */
+#game{position:fixed;inset:0;display:none;background:#cfe9dc;z-index:10;touch-action:none}
+#game.on{display:block}
+#cv{position:absolute;inset:0;touch-action:none}
+.hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.me{background:#0d3b2ecc;border-radius:14px;padding:6px 12px;font-weight:900;font-size:22px;min-width:96px}
+.me small{display:block;font-size:12px;opacity:.85}
+#lb{background:#0d3b2e99;border-radius:12px;padding:6px 8px;font-size:12px;font-weight:800;min-width:118px}
+#lb div{display:flex;justify-content:space-between;gap:8px}
+#lb .you{color:#ffe45c}
+#tbar{flex:1;display:none;align-items:center;gap:6px;max-width:360px;margin:0 auto}
+#tbar .side{flex:1;height:30px;background:#0d3b2e;border-radius:12px;overflow:hidden;position:relative;border:2px solid #fff}
+#tbar .side div{position:absolute;top:0;bottom:0}
+#tbar span{position:absolute;inset:0;text-align:center;line-height:26px;font-weight:900;font-size:15px}
+#timer{background:#fff;color:#0d3b2e;border-radius:50%;width:48px;height:48px;display:grid;place-items:center;font-weight:900;border:3px solid #0d3b2e}
+#pauseB{pointer-events:auto;background:#0d3b2ecc;border-radius:12px;min-width:44px;min-height:44px;font-weight:900;font-size:18px}
+#feed{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 86px);text-align:center;font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 0 #0d3b2e,0 0 4px #0d3b2e;pointer-events:none}
+#msgBig{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-weight:900;font-size:30px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 3px 0 #0d3b2e;white-space:nowrap}
+#msgBig.on{opacity:1}
+.ov{position:fixed;inset:0;background:#0b1e5ccc;display:none;place-items:center;z-index:20;padding:16px}
+.ov.on{display:grid}
+.panel{background:linear-gradient(#5fe0a0,#18a05e);border:4px solid #fff;border-radius:24px;padding:20px;width:min(380px,100%);text-align:center;box-shadow:0 8px 0 #0d3b2e}
+.panel h2{margin:0 0 6px;font-size:30px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:#0d3b2e88;border-radius:12px;padding:8px 4px;font-weight:900;font-size:22px}
+.stats small{display:block;font-size:12px;opacity:.85}
+#rCoins{font-size:34px;font-weight:900;color:#ffe45c}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.6);background:#fff;color:#0d3b2e;border-radius:24px;padding:20px;text-align:center;font-weight:900;z-index:30;opacity:0;pointer-events:none;transition:all .3s;box-shadow:0 8px 0 #0d3b2e;width:min(300px,85vw)}
+.toast.on{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+.toast canvas{width:140px;height:140px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><a href="../">&larr;</a><div class="pill t"><span class="coin"></span><span id="coins">0</span></div><div class="pill t"><span class="star">★</span><span id="starsTop">0</span></div></div>
+  <main id="main"></main>
+</div>
+<nav id="nav">
+  <button data-s="shop"><i>🏪</i>Shop<span class="dot" id="dShop"></span></button>
+  <button data-s="heroes"><i>🧊</i>Heroes</button>
+  <button data-s="home" class="on"><i>🏠</i>Home</button>
+  <button data-s="missions"><i>📋</i>Missions<span class="dot" id="dMis"></span></button>
+  <button data-s="world"><i>🗺️</i>Map</button>
+</nav>
+<div id="game"><canvas id="cv"></canvas>
+  <div class="hud t"><div class="me" id="me">0%<small id="rank"></small></div>
+    <div id="tbar"><div class="side"><div id="tbB" style="left:0;background:#2f8cff"></div><span id="tbBt">0%</span></div><div id="timer">2:30</div><div class="side"><div id="tbR" style="right:0;background:#ff4d4d"></div><span id="tbRt">0%</span></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><button id="pauseB">II</button><div id="lb"></div></div></div>
+  <div id="feed"></div><div id="msgBig" class="t"></div>
+</div>
+<div class="ov" id="pause"><div class="panel"><h2 class="t">Paused</h2><button class="big g" id="resume">Resume</button><button class="big y" id="cash">End game & collect</button><button class="big b" id="quit">Quit</button></div></div>
+<div class="ov" id="result"><div class="panel"><h2 class="t" id="rT"></h2><div id="rSub" style="font-weight:800"></div><div class="stats" id="rStats"></div><div id="rCoins" class="t"></div><div id="rExtra" style="font-weight:800;margin-top:6px"></div><button class="big g" id="again">Play again</button><button class="big b" id="home">Home</button></div></div>
+<div class="toast" id="toast"></div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='turf-trail-v1',today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let S={coins:300,hero:'cubey',owned:['cubey'],mode:'solo',diff:'normal',country:0,stars:0,stats:{games:0,kills:0,wins:0,countries:0},daily:null,life:{},lastFree:''};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o)S=Object.assign(S,o,{stats:Object.assign(S.stats,o.stats||{})})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const fmt=n=>n>=1e4?(n/1e3).toFixed(n>=1e5?0:1)+'K':Math.floor(n).toLocaleString();
+const hero=id=>TT.HEROES.find(h=>h.id===id)||TT.HEROES[0];
+const COUNTRIES=TT.CONTINENTS.flatMap((c,ci)=>c.countries.map(n=>({n,ci})));
+const league=()=>{let L=TT.LEAGUES[0];for(const l of TT.LEAGUES)if(S.stars>=l.at)L=l;return L};
+function heroCanvas(h,px){const c=document.createElement('canvas');const d=Math.min(devicePixelRatio||1,2);c.width=c.height=px*d;const x=c.getContext('2d');x.scale(d,d);TT.drawHero(x,h,px/2,px*.58,px*.5,null,{look:.3});return c}
+
+// ---------- daily missions ----------
+function daily(){
+  if(!S.daily||S.daily.date!==today()){
+    let seed=today().split('-').reduce((a,b)=>a*31+ +b,7);const pool=TT.DAILY.slice(),ids=[];
+    while(ids.length<3){seed=(seed*9301+49297)%233280;ids.push(pool.splice(seed%pool.length,1)[0].id)}
+    S.daily={date:today(),ids,prog:{},claimed:[]};save();
+  }return S.daily;
+}
+function lifeProg(k){return k==='heroes'?S.owned.length:k==='countries'?S.stats.countries:S.stats[k]||0}
+function notifDots(){
+  const d=daily();const mis=d.ids.some(id=>{const m=TT.DAILY.find(x=>x.id===id);return(d.prog[m.key]||0)>=m.goal&&!d.claimed.includes(id)})||
+    TT.LIFETIME.some(m=>{const t=S.life[m.id]||0;return t<m.tiers.length&&lifeProg(m.key)>=m.tiers[t]});
+  $('dMis').classList.toggle('on',mis);$('dShop').classList.toggle('on',S.lastFree!==today());
+}
+function topbar(){$('coins').textContent=fmt(S.coins);$('starsTop').textContent=fmt(S.stars);notifDots()}
+
+// ---------- screens ----------
+let screen='home';
+const screens={
+home(){
+  const c=COUNTRIES[Math.min(S.country,COUNTRIES.length-1)],tgt=TT.countryTarget(S.country),L=league(),done=S.country>=COUNTRIES.length;
+  $('main').innerHTML=`<div class="home">
+    <div class="country">${done?'Adventure complete!':`${c.n} <small>(${TT.CONTINENTS[c.ci].name})</small>`}<div style="font-size:13px;opacity:.8">${done?'Every land is yours':S.mode==='solo'?`Take ${tgt}% of the map in one game`:'Win a team battle'}</div><div class="bar"><div style="width:${done?100:Math.min(100,(S.best||0)/tgt*100)}%"></div></div></div>
+    <div class="island" id="isl"></div>
+    <div class="t" style="font-weight:900;font-size:22px;margin-top:-10px">${hero(S.hero).name}</div>
+    <div class="seg" id="modeSeg"><button data-m="solo" class="${S.mode==='solo'?'on':''}">Solo</button><button data-m="teams" class="${S.mode==='teams'?'on':''}">Teams</button></div>
+    <div class="seg" id="diffSeg"><button data-d="chill" class="${S.diff==='chill'?'on':''}">Chill</button><button data-d="normal" class="${S.diff==='normal'?'on':''}">Normal</button><button data-d="tough" class="${S.diff==='tough'?'on':''}">Tough</button></div>
+    <button id="play">▶</button>
+    <div class="league"><div class="badge" style="background:${L.col}">★</div><div style="flex:1">${L.name} League<div class="bar" style="background:#0005"><div style="width:${nextLeaguePct()}%;background:#ffe45c"></div></div></div><div>${fmt(S.stars)}★</div></div>
+  </div>`;
+  const hc=heroCanvas(hero(S.hero),200);hc.id='heroBig';$('isl').appendChild(hc);
+  $('modeSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.mode=b.dataset.m;save();show('home')}};
+  $('diffSeg').onclick=e=>{const b=e.target.closest('button');if(b){S.diff=b.dataset.d;save();show('home')}};
+  $('play').onclick=startGame;
+},
+heroes(){
+  const order=['common','rare','epic','legendary'];
+  $('main').innerHTML=`<h2 class="t">Heroes <small style="font-size:16px">${S.owned.length}/${TT.HEROES.length}</small></h2>`+order.map(r=>{const R=TT.RARITY[r],list=TT.HEROES.filter(h=>h.rar===r);
+    return `<div class="band t" style="background:${R.col}">${R.name}<span>${list.filter(h=>S.owned.includes(h.id)).length}/${list.length}</span></div><div class="grid">${list.map(h=>{const own=S.owned.includes(h.id);
+      return `<div class="card ${S.hero===h.id?'sel':''} ${own?'':'lock'}" data-h="${h.id}">${h.ab?`<div class="ab">${h.ab.map(a=>`<span title="${TT.ABILITIES[a].name}">${TT.ABILITIES[a].ic}</span>`).join('')}</div>`:''}<span class="cv"></span><div>${h.name}</div>${own?`<small>${S.hero===h.id?'Selected':'Tap to use'}</small>`:`<button class="buy" ${S.coins<h.cost?'disabled':''}>🪙 ${fmt(h.cost)}</button>`}</div>`}).join('')}</div>`}).join('')+
+    `<div style="margin-top:14px;background:#0d3b2e66;border-radius:14px;padding:10px;font-weight:700;font-size:14px">${Object.values(TT.ABILITIES).map(a=>`<div><b>${a.ic} ${a.name}:</b> ${a.desc}</div>`).join('')}</div>`;
+  document.querySelectorAll('.card').forEach(el=>{el.querySelector('.cv').replaceWith(heroCanvas(hero(el.dataset.h),96))});
+  $('main').onclick=e=>{const card=e.target.closest('.card');if(!card)return;const h=hero(card.dataset.h);
+    if(S.owned.includes(h.id)){S.hero=h.id;save();show('heroes')}
+    else if(e.target.closest('.buy')&&S.coins>=h.cost){S.coins-=h.cost;S.owned.push(h.id);S.hero=h.id;save();reveal(h,'New hero!');show('heroes')}};
+},
+shop(){
+  const free=S.lastFree!==today();
+  const CH=[{id:'free',name:'Daily Chest',art:'🎁',col:'linear-gradient(#8cf04f,#2fae1e)',cost:0,pool:['common','rare'],note:free?'Free today!':'Come back tomorrow'},
+    {id:'common',name:'Common Chest',art:'📦',col:'linear-gradient(#5fd8ff,#1fa7e8)',cost:800,pool:['common','rare']},
+    {id:'rare',name:'Rare Chest',art:'🧰',col:'linear-gradient(#ffe45c,#ffb300)',cost:2500,pool:['rare','epic']},
+    {id:'epic',name:'Epic Chest',art:'💎',col:'linear-gradient(#ff7de9,#b43cff)',cost:7000,pool:['epic','legendary']}];
+  $('main').innerHTML=`<h2 class="t">Shop</h2><div style="background:#0d3b2e66;border-radius:14px;padding:10px;font-weight:800;margin-bottom:12px">Everything here costs coins you earn by playing. No real money, no ads — ever.</div>
+    <div class="band t" style="background:linear-gradient(90deg,#ff7de9,#5fd8ff)">Hero Chests</div>
+    <div class="chests">${CH.map(c=>`<div class="chest t" style="background:${c.col}"><div class="art">${c.art}</div>${c.name}<div style="font-size:12px">${c.note||c.pool.map(p=>TT.RARITY[p].name).join(' or ')}</div><button data-c="${c.id}" ${c.id==='free'?(free?'':'disabled'):(S.coins<c.cost?'disabled':'')}>${c.cost?'🪙 '+fmt(c.cost):'Open'}</button></div>`).join('')}</div>`;
+  $('main').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b||b.disabled)return;const c=CH.find(x=>x.id===b.dataset.c);
+    if(c.id==='free')S.lastFree=today();else S.coins-=c.cost;
+    const pool=TT.HEROES.filter(h=>c.pool.includes(h.rar)&&!S.owned.includes(h.id));
+    if(!pool.length){const back=Math.round((c.cost||400)*.6);S.coins+=back;save();toast(`<div style="font-size:48px">🪙</div>You own every hero in this chest!<br>+${fmt(back)} coins instead`);}
+    else{const w=pool.map(h=>TT.RARITY[h.rar].weight),tot=w.reduce((a,b)=>a+b);let r=Math.random()*tot,h=pool[0];for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0){h=pool[i];break}}
+      S.owned.push(h.id);save();reveal(h,`${TT.RARITY[h.rar].name} hero!`)}
+    topbar();show('shop')};
+},
+missions(tab){
+  tab=tab||screens.misTab||'daily';screens.misTab=tab;const d=daily();
+  let rows='';
+  if(tab==='daily')rows=d.ids.map(id=>{const m=TT.DAILY.find(x=>x.id===id),p=Math.min(m.goal,d.prog[m.key]||0),done=p>=m.goal,cl=d.claimed.includes(id);
+    return `<div class="mis ${cl?'claimed':done?'done':''}" data-d="${id}"><div>${m.text}<div class="pb"><div style="width:${p/m.goal*100}%"></div><span>${Math.floor(p)}/${m.goal}</span></div></div><div class="rw">${cl?'✓':done?'Claim<br>🪙 '+m.reward:'🪙 '+m.reward}</div></div>`}).join('');
+  else rows=TT.LIFETIME.map(m=>{const t=S.life[m.id]||0,max=t>=m.tiers.length,goal=m.tiers[Math.min(t,m.tiers.length-1)],p=Math.min(goal,lifeProg(m.key)),done=!max&&p>=goal;
+    return `<div class="mis ${max?'claimed':done?'done':''}" data-l="${m.id}"><div>${m.text} (${goal})<div class="pb"><div style="width:${p/goal*100}%"></div><span>${p}/${goal}</span></div></div><div class="rw">${max?'✓':(done?'Claim<br>':'')+'🪙 '+fmt(m.reward[Math.min(t,m.reward.length-1)])}</div></div>`}).join('');
+  $('main').innerHTML=`<h2 class="t">Missions</h2><div class="tabs"><button data-t="daily" class="${tab==='daily'?'on':''}">Daily</button><button data-t="life" class="${tab==='life'?'on':''}">Lifetime</button></div>${rows}${tab==='daily'?'<p style="text-align:center;font-weight:700;opacity:.85">New missions every day</p>':''}`;
+  $('main').onclick=e=>{const t=e.target.closest('[data-t]');if(t){screens.missions(t.dataset.t);return}
+    const dm=e.target.closest('.mis.done[data-d]');if(dm){const m=TT.DAILY.find(x=>x.id===dm.dataset.d);d.claimed.push(m.id);S.coins+=m.reward;save();topbar();coinBurst(m.reward);screens.missions()}
+    const lm=e.target.closest('.mis.done[data-l]');if(lm){const m=TT.LIFETIME.find(x=>x.id===lm.dataset.l),t=S.life[m.id]||0;S.coins+=m.reward[t];S.life[m.id]=t+1;save();topbar();coinBurst(m.reward[t]);screens.missions()}};
+},
+world(){
+  $('main').innerHTML=`<h2 class="t">Adventure Map <small style="font-size:16px">${Math.min(S.country,COUNTRIES.length)}/${COUNTRIES.length}</small></h2>`+TT.CONTINENTS.map((c,ci)=>{const start=ci*8,unlocked=S.country>=start;
+    return `<div class="cont ${unlocked?'':'lock'}"><div style="display:flex;justify-content:space-between;font-weight:900;font-size:20px;margin-bottom:8px" class="t">${c.name}<span>${unlocked?Math.max(0,Math.min(8,S.country-start))+'/8':'🔒 Clear '+TT.CONTINENTS[ci-1].name}</span></div>
+      <div class="cgrid">${c.countries.map((n,k)=>{const i=start+k,done=i<S.country,cur=i===S.country;return `<div class="ct ${done?'':cur?'cur':'todo'}">${n}<span>${done?'✓':cur?TT.countryTarget(i)+'%':''}</span></div>`}).join('')}</div></div>`}).join('');
+  $('main').onclick=null;
+}};
+function nextLeaguePct(){const i=TT.LEAGUES.findIndex(l=>l===league()),n=TT.LEAGUES[i+1];if(!n)return 100;return(S.stars-TT.LEAGUES[i].at)/(n.at-TT.LEAGUES[i].at)*100}
+function show(s){screen=s;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));$('main').onclick=null;screens[s]();topbar();$('main').scrollTop=0}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.s)};
+function toast(html,ms=2200){$('toast').innerHTML=html;$('toast').classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.remove('on'),ms)}
+$('toast').onclick=()=>$('toast').classList.remove('on');
+function reveal(h,title){toast(`<div style="font-size:22px">${title}</div><span id="rv"></span><div style="font-size:22px">${h.name}</div><div style="color:${TT.RARITY[h.rar].col}">${TT.RARITY[h.rar].name}${h.ab?' · '+h.ab.map(a=>TT.ABILITIES[a].name).join(' + '):''}</div>`,2600);$('rv').replaceWith(heroCanvas(h,140))}
+function coinBurst(n){toast(`<div style="font-size:48px">🪙</div>+${fmt(n)} coins!`,1200)}
+
+// ---------- game ----------
+const cv=$('cv'),ctx=cv.getContext('2d');let G=null,W=400,H=800,K=1,raf=0,paused=false;
+function resize(){const d=Math.min(devicePixelRatio||1,2);K=innerWidth/400;W=400;H=innerHeight/K;cv.width=innerWidth*d;cv.height=innerHeight*d;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';ctx.setTransform(d*K,0,0,d*K,0,0)}
+addEventListener('resize',resize);
+let joy=null;
+cv.addEventListener('pointerdown',e=>{joy={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!joy||!G)return;joy.cx=e.clientX;joy.cy=e.clientY;const dx=joy.cx-joy.x,dy=joy.cy-joy.y;if(Math.hypot(dx,dy)>10){G.steer(Math.atan2(dy,dx));if(Math.hypot(dx,dy)>70){joy.x=joy.cx-dx/Math.hypot(dx,dy)*70;joy.y=joy.cy-dy/Math.hypot(dx,dy)*70}}});
+cv.addEventListener('pointerup',()=>joy=null);cv.addEventListener('pointercancel',()=>joy=null);
+const keys={};addEventListener('keydown',e=>{keys[e.key]=1});addEventListener('keyup',e=>{keys[e.key]=0});
+function startGame(){
+  resize();paused=false;
+  G=TT.Game({mode:S.mode,diff:S.diff,heroId:S.hero,onEnd:r=>setTimeout(()=>results(r),r.why==='out'?900:300)});
+  $('game').classList.add('on');$('tbar').style.display=S.mode==='teams'?'flex':'none';$('lb').style.display=S.mode==='teams'?'none':'block';
+  G.countryDone=false;big(S.mode==='teams'?'Blue team — go!':'Go!');
+  cancelAnimationFrame(raf);let last=performance.now(),acc=0;
+  const loop=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(!paused&&!G.over){let kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);if(kx||ky)G.steer(Math.atan2(ky,kx));G.step(dt)}
+    G.draw(ctx,W,H);G.minimap(ctx,62,H-140,52);
+    if(joy){ctx.strokeStyle='#0d3b2e44';ctx.lineWidth=4;ctx.beginPath();ctx.arc(joy.x/K,joy.y/K,40,0,7);ctx.stroke();ctx.fillStyle='#0d3b2e55';ctx.beginPath();ctx.arc(joy.cx/K,joy.cy/K,18,0,7);ctx.fill()}
+    acc+=dt;if(acc>.2){acc=0;hud()}
+    raf=requestAnimationFrame(loop)};
+  raf=requestAnimationFrame(loop);
+}
+function big(t){$('msgBig').textContent=t;$('msgBig').classList.add('on');clearTimeout(big.t);big.t=setTimeout(()=>$('msgBig').classList.remove('on'),1400)}
+function hud(){
+  const you=G.you;
+  if(S.mode==='teams'){const b=G.pct(1),r=G.pct(2);$('tbB').style.width=Math.min(100,b*2)+'%';$('tbR').style.width=Math.min(100,r*2)+'%';$('tbBt').textContent=b.toFixed(0)+'%';$('tbRt').textContent=r.toFixed(0)+'%';
+    const left=Math.max(0,G.timeLimit-G.t);$('timer').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+    $('me').innerHTML=`${you.kills}<small>knockouts${you.alive?'':' · back soon'}</small>`}
+  else{const pct=G.pct(you.team);const list=G.players.filter(p=>p.alive).map(p=>({p,v:G.pct(p.team)})).sort((a,b)=>b.v-a.v);
+    const rank=list.findIndex(x=>x.p===you)+1;$('me').innerHTML=`${pct.toFixed(1)}%<small>#${rank||'-'} of ${list.length}</small>`;
+    $('lb').innerHTML=list.slice(0,5).map((x,i)=>`<div class="${x.p.you?'you':''}"><span>${i+1}. ${x.p.name}</span><span>${x.v.toFixed(1)}%</span></div>`).join('')+(rank>5?`<div class="you"><span>${rank}. You</span><span>${pct.toFixed(1)}%</span></div>`:'');
+    const tgt=TT.countryTarget(S.country);if(!G.countryDone&&S.country<COUNTRIES.length&&pct>=tgt){G.countryDone=true;big(`${COUNTRIES[S.country].n} cleared!`)}}
+  $('feed').textContent=G.feed.length?G.feed[G.feed.length-1].txt:'';
+}
+$('pauseB').onclick=()=>{if(!G||G.over)return;paused=true;$('pause').classList.add('on')};
+$('resume').onclick=()=>{paused=false;$('pause').classList.remove('on')};
+$('cash').onclick=()=>{$('pause').classList.remove('on');paused=false;G.cashOut()};
+$('quit').onclick=()=>{$('pause').classList.remove('on');G.over=true;cancelAnimationFrame(raf);$('game').classList.remove('on');show('home')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!G.over&&$('game').classList.contains('on')){paused=true;$('pause').classList.add('on')}});
+
+function results(r){
+  const h=hero(S.hero),magnet=(h.ab||[]).includes('magnet');
+  let coins=S.mode==='teams'?30+r.kills*25+(r.teamWin?80:0):20+Math.round(r.pct*4)+r.kills*25+(r.rank===1?60:0);
+  if(magnet)coins=Math.round(coins*1.5);
+  const stars=S.mode==='teams'?(r.teamWin?35:10):[0,40,30,22,15][r.rank]||8;
+  const starBonus=S.mode==='teams'?0:Math.round(r.pct/2);
+  S.coins+=coins;S.stars+=stars+starBonus;S.stats.games++;S.stats.kills+=r.kills;if(r.won)S.stats.wins++;
+  // country progress
+  let extra='';const tgt=TT.countryTarget(S.country);
+  if(S.country<COUNTRIES.length){const okSolo=S.mode==='solo'&&r.pct>=tgt,okTeam=S.mode==='teams'&&r.teamWin;
+    if(okSolo||okTeam){const n=COUNTRIES[S.country].n;S.country++;S.stats.countries=S.country;S.best=0;extra=`🏁 ${n} cleared!`+(S.country%8===0&&S.country<COUNTRIES.length?` ${TT.CONTINENTS[S.country/8].name} unlocked!`:'')}
+    else{if(S.mode==='solo')S.best=Math.max(S.best||0,r.pct);extra=S.mode==='solo'?`${COUNTRIES[S.country].n}: best ${r.pct.toFixed(1)}% of ${tgt}%`:`Win a team battle to clear ${COUNTRIES[S.country].n}`}}
+  // daily mission progress
+  const d=daily(),P=d.prog;P.games=(P.games||0)+1;P.bestPct=Math.max(P.bestPct||0,S.mode==='solo'?r.pct:0);P.kills=(P.kills||0)+r.kills;P.stolen=(P.stolen||0)+r.stolen;
+  P.edge=Math.max(P.edge||0,r.edge);P.top3=(P.top3||0)+(S.mode==='solo'&&r.rank&&r.rank<=3?1:0);P.bestSurv=Math.max(P.bestSurv||0,r.surv);P.loops=(P.loops||0)+r.loops;
+  save();
+  $('rT').textContent=S.mode==='teams'?(r.teamWin?'Blue team wins!':'Red team wins'):r.rank===1?'You were #1!':r.why==='out'?'Knocked out!':`You finished #${r.rank}`;
+  $('rSub').textContent=S.mode==='teams'?`Blue ${r.blue.toFixed(0)}% vs Red ${r.red.toFixed(0)}%`:'';
+  $('rStats').innerHTML=S.mode==='teams'?`<div>${r.kills}<small>knockouts</small></div><div>${r.loops}<small>loops</small></div><div>+${stars}★<small>league</small></div>`
+    :`<div>${r.pct.toFixed(1)}%<small>best land</small></div><div>${r.kills}<small>knockouts</small></div><div>+${stars+starBonus}★<small>league</small></div>`;
+  $('rExtra').textContent=extra+(magnet?' · Coin Magnet x1.5':'');
+  $('result').classList.add('on');
+  const t0=performance.now();(function c(now){const k=Math.min(1,(now-t0)/900);$('rCoins').textContent='+'+Math.round(coins*k)+' 🪙';if(k<1)requestAnimationFrame(c)})(t0);
+}
+$('again').onclick=()=>{$('result').classList.remove('on');startGame()};
+$('home').onclick=()=>{$('result').classList.remove('on');cancelAnimationFrame(raf);$('game').classList.remove('on');show('home')};
+window.__tt={get G(){return G},S:()=>S,startGame,results,show};
+daily();show('home');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
